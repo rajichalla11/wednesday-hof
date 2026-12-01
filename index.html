@@ -5196,19 +5196,19 @@ async function fxSetFormat(date, btn) {
 }
 /* Admin: put in the score from the game screen once it has kicked off (Black–White; 2-team games). */
 function scoreAdminHtml(g, ph) {
-  if (!(VOTER && VOTER.isAdmin) || !g || ph === 'pre' || teamsIn(g.teams).length > 2) return '';
+  if (!(VOTER && VOTER.isAdmin) || !g || ph === 'pre' || teamsIn(g.teams).length > 2 || (g.red || []).length) return '';
   const sc = g.score || (g.b != null && g.w != null ? { black: g.b, white: g.w } : null), d = g.date;
   return `<div class="gd-sec fx-gate-row gd-score-adm"><span class="label">Score</span><span class="gd-sc-in"><i class="gd-shirt"></i><input class="pf-in fx-gate-in" id="sc-b-${d}" type="number" inputmode="numeric" min="0" max="99" value="${sc ? sc.black : ''}" aria-label="Black"><b>–</b><input class="pf-in fx-gate-in" id="sc-w-${d}" type="number" inputmode="numeric" min="0" max="99" value="${sc ? sc.white : ''}" aria-label="White"><i class="gd-shirt w"></i></span><button class="btn" onclick="saveScore('${d}', this)">Save</button><small id="sc-st-${d}"></small></div>`;
 }
 async function saveScore(date, btn) {
-  const b = document.getElementById('sc-b-' + date), w = document.getElementById('sc-w-' + date), st = document.getElementById('sc-st-' + date);
+  const box = btn.closest('.gd-score-adm'), b = box.querySelector('[aria-label="Black"]'), w = box.querySelector('[aria-label="White"]'), st = box.querySelector('small');   // the same game can show in two places
   btn.disabled = true; btn.textContent = '…';
   let res; try { res = await api(null, { action: 'setScore', t: TOKEN, date, black: b.value, white: w.value }); } catch (e) { res = { ok: false, error: e.message }; }
   btn.disabled = false; btn.textContent = 'Save';
   if (!res.ok) { if (st) st.textContent = res.error || 'Could not save'; return; }
   [RATINGS && RATINGS.last, RATINGS && RATINGS.game].forEach(x => { if (x && x.date === date) x.score = res.score; });
   ((RATINGS && RATINGS.games) || []).forEach(x => { if (x.date === date) { x.b = res.score ? res.score.black : null; x.w = res.score ? res.score.white : null; } });
-  renderGameday(); const s2 = document.getElementById('sc-st-' + date); if (s2) s2.textContent = res.score ? 'Saved' : 'Cleared';
+  try { renderGameday(); renderMatches(); } catch (_) {} document.querySelectorAll('.gd-score-adm small[id="sc-st-' + date + '"]').forEach(x => x.textContent = res.score ? 'Saved' : 'Cleared');
   RATINGS_AT = 0; fetchResults().then(() => { try { renderGameday(); renderMatches(); } catch (_) {} });
 }
 async function fxSetGate(date, btn) {
@@ -5257,6 +5257,7 @@ function matchCardHtml(g, open, toggle) {
       ? three ? `<div class="mc-teams mc-teams3">${TEAM_KEYS.filter(k => (g[k] || []).length).map(k => `<div><div class="label"><i class="gd-shirt${TEAM_SHIRT[k]}"></i>${TEAM_NAME[k]}</div>${byRt(g[k]).map(pl).join('')}</div>`).join('')}</div>` : `<div class="mc-teams"><div><div class="label"><i class="gd-shirt"></i>Black${sc ? ` · ${sc.black}` : ''}</div>${byRt(g.black).map(pl).join('')}</div><div><div class="label"><i class="gd-shirt w"></i>White${sc ? ` · ${sc.white}` : ''}</div>${byRt(g.white).map(pl).join('')}</div></div>`
       : `<div class="mc-teams one"><div>${byRt(g.list || []).map(pl).join('')}</div></div>`}
     ${MG ? `<div class="mc-mgrline"><span class="mgr-row-ph"><img src="${esc(mgrPhoto())}" alt="" loading="lazy" onerror="this.remove()"><span>SD</span></span><span>In gold: the Manager’s ratings${MG.star ? ` · his pick of the night: <b>${esc(MG.star)}</b>` : ''}</span></div>` : ''}
+    ${scoreAdminHtml(g, 'final')}
     <div class="mc-foot">${hasRt ? `Match ratings out of 10 · ${g.raters} rated · tap a player for their card` : (g.raters || 0) >= 3 && Date.now() < closeAt(g) ? rtHiddenNote(g) : `Match ratings show once three players have rated${g.raters ? ` · ${g.raters} so far` : ''}.`}</div></div>`;
   return `<article class="mc${open ? ' open' : ''}" id="mc-${g.date}">
     <button class="mc-head" onclick="${toggle}">
