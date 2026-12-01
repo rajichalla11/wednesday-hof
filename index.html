@@ -808,6 +808,7 @@
   .bc-in { width: 100%; } textarea.bc-in { min-height: 70px; } .bc-acts { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; } .bc-acts small { font-size: 12px; color: var(--fg-3); }
   .lc-home { display: block; margin: 8px auto 0; font-size: 12.5px; } .lc-home.me-go { font-size: 13.5px; margin-top: 10px; }
   .fx-gate-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; } .fx-gate-in { width: 120px; text-transform: uppercase; letter-spacing: .12em; font-weight: 700; } .fx-gate-row small { font-size: 12px; color: var(--fg-3); }
+  .gd-score-adm .gd-sc-in { display: inline-flex; align-items: center; gap: 6px; } .gd-score-adm .fx-gate-in { width: 56px; text-align: center; letter-spacing: 0; -moz-appearance: textfield; } .gd-score-adm .fx-gate-in::-webkit-inner-spin-button { -webkit-appearance: none; }
   .sk-pop { text-align: center; } .sk-marks { font-size: 30px; font-weight: 800; letter-spacing: 6px; color: #ff6b5e; margin: 4px 0 8px; } .sk-marks i { font-style: normal; opacity: .2; }
   .sk-body { font-size: 15px; line-height: 1.5; color: var(--fg-2); margin: 12px 0; } .sk-count { display: inline-block; padding: 6px 14px; border-radius: 999px; background: color-mix(in srgb, #ff6b5e 14%, transparent); color: #ff6b5e; font-size: 13px; margin-bottom: 10px; }
   .rp-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 4px 0 18px; } .rp-row { display: grid; justify-items: center; gap: 2px; padding: 10px 6px; border: 1px solid var(--line-2); border-radius: 12px; } .rp-row b { font-size: 24px; } .rp-row small { font-size: 12px; color: var(--fg-3); } .rp-row.up { border-color: color-mix(in srgb, #3ecf8e 45%, transparent); } .rp-row.up small { color: #3ecf8e; font-weight: 700; } .rp-row.down small { color: #ff6b5e; font-weight: 700; }
@@ -4913,7 +4914,7 @@ function paintGame(el, view, open, toggleFn) {
       <div class="gd-top"><span class="gd-dot"></span><span class="label">${ph === 'live' ? 'Live' : ph === 'post' ? 'Results' : 'Wednesday 9–10'}</span>${ph === 'post' && closes > now ? `<span class="label gd-closes">Closes in ${fmtLeft(closes - now)}</span>` : ''}</div>
       <div class="gd-row"><div><div class="gd-title">${head[0]}</div><div class="gd-sub">${head[1]}</div></div><div class="gd-count num">${head[2]}<small>${head[3]}</small></div></div>
       ${gate}
-    </div>${foot.includes('gd-last') ? foot : ''}${motmSec}${scoreOnly}${actionSec}${GD_OPEN ? lineupSec + standbySec + storySec + boardSec : ''}${pre ? summarySecX : `<div class="gd-sec gd-sum"><div class="gd-btns">${toggle}</div></div>`}`;
+    </div>${foot.includes('gd-last') ? foot : ''}${scoreAdminHtml(g, ph)}${motmSec}${scoreOnly}${actionSec}${GD_OPEN ? lineupSec + standbySec + storySec + boardSec : ''}${pre ? summarySecX : `<div class="gd-sec gd-sum"><div class="gd-btns">${toggle}</div></div>`}`;
 }
 /* ── Team maker: drag the next game's players between two halves of a pitch. Only on this device (localStorage per game). ── */
 let TM = null;
@@ -5192,6 +5193,23 @@ async function fxSetFormat(date, btn) {
   btn.disabled = false; btn.textContent = 'Save format';
   if (res.ok) { if (RATINGS && res.fixtures) RATINGS.fixtures = res.fixtures; renderFixtures(); const s2 = document.getElementById('fx-fmt-st-' + date); if (s2) s2.textContent = 'Saved'; RATINGS_AT = 0; fetchResults().then(renderGameday); }
   else if (st) st.textContent = res.error || 'Could not save';
+}
+/* Admin: put in the score from the game screen once it has kicked off (Black–White; 2-team games). */
+function scoreAdminHtml(g, ph) {
+  if (!(VOTER && VOTER.isAdmin) || !g || ph === 'pre' || teamsIn(g.teams).length > 2) return '';
+  const sc = g.score || (g.b != null && g.w != null ? { black: g.b, white: g.w } : null), d = g.date;
+  return `<div class="gd-sec fx-gate-row gd-score-adm"><span class="label">Score</span><span class="gd-sc-in"><i class="gd-shirt"></i><input class="pf-in fx-gate-in" id="sc-b-${d}" type="number" inputmode="numeric" min="0" max="99" value="${sc ? sc.black : ''}" aria-label="Black"><b>–</b><input class="pf-in fx-gate-in" id="sc-w-${d}" type="number" inputmode="numeric" min="0" max="99" value="${sc ? sc.white : ''}" aria-label="White"><i class="gd-shirt w"></i></span><button class="btn" onclick="saveScore('${d}', this)">Save</button><small id="sc-st-${d}"></small></div>`;
+}
+async function saveScore(date, btn) {
+  const b = document.getElementById('sc-b-' + date), w = document.getElementById('sc-w-' + date), st = document.getElementById('sc-st-' + date);
+  btn.disabled = true; btn.textContent = '…';
+  let res; try { res = await api(null, { action: 'setScore', t: TOKEN, date, black: b.value, white: w.value }); } catch (e) { res = { ok: false, error: e.message }; }
+  btn.disabled = false; btn.textContent = 'Save';
+  if (!res.ok) { if (st) st.textContent = res.error || 'Could not save'; return; }
+  [RATINGS && RATINGS.last, RATINGS && RATINGS.game].forEach(x => { if (x && x.date === date) x.score = res.score; });
+  ((RATINGS && RATINGS.games) || []).forEach(x => { if (x.date === date) { x.b = res.score ? res.score.black : null; x.w = res.score ? res.score.white : null; } });
+  renderGameday(); const s2 = document.getElementById('sc-st-' + date); if (s2) s2.textContent = res.score ? 'Saved' : 'Cleared';
+  RATINGS_AT = 0; fetchResults().then(() => { try { renderGameday(); renderMatches(); } catch (_) {} });
 }
 async function fxSetGate(date, btn) {
   const inp = document.getElementById('fx-gate-' + date), st = document.getElementById('fx-gate-st-' + date); FX_ADM_OPEN = date;

@@ -195,6 +195,7 @@ function doPost(e) {
     if (body.action === 'sheetAdopt') return json_(sheetAdopt_(body));
     if (body.action === 'adminPlayer') return json_(adminPlayer_(body));
     if (body.action === 'setGate') return json_(setGate_(body));
+    if (body.action === 'setScore') return json_(setScore_(body));
     if (body.action === 'addStrike') return json_(addStrike_(body));
     if (body.action === 'ackStrikes') return json_(ackStrikes_(body));
     if (body.action === 'addTopup') return json_(addTopup_(body));
@@ -1787,6 +1788,26 @@ function setGate_(body) {
   setSetting_('gate_' + date, gate);
   if (gameInfo_().date === date) setSetting_('gate_code', gate);
   return { ok: true, gate: gate, fixtures: fixturesPublic_() };
+}
+/** Admin: the score of one game (Black–White), straight from the game screen. Blank clears it. Writes the Games row and,
+ *  when it's the game being set up, the game-day settings too. */
+function setScore_(body) {
+  const me = voterName_(body.t); if (!me || !isAdmin_(me)) return { ok: false, error: 'Admin only.' };
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(String(body.date || '')) ? String(body.date) : ''; if (!date) return { ok: false, error: 'Which game?' };
+  const clear = String(body.black === undefined ? '' : body.black).trim() === '' && String(body.white === undefined ? '' : body.white).trim() === '';
+  const b = parseInt(body.black, 10), w = parseInt(body.white, 10);
+  if (!clear && (isNaN(b) || isNaN(w) || b < 0 || w < 0 || b > 99 || w > 99)) return { ok: false, error: 'Both scores, please.' };
+  const g = allGames_().filter(function (x) { return x.date === date; })[0]; if (!g) return { ok: false, error: 'No game on that day.' };
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    const sh = sheet_('Games'), data = sh.getDataRange().getValues(); let at = -1;
+    for (let i = 1; i < data.length; i++) if (String(data[i][0]).slice(0, 10) === date) { at = i + 1; break; }
+    if (at < 0) { const T = g.teams || { black: [], white: [] }; saveGameRow_(date, T, clear ? null : { black: b, white: w }, g.time, g.list || [], g.size); }
+    else sh.getRange(at, 4, 1, 2).setValues([[clear ? '' : b, clear ? '' : w]]);
+    if (gameInfo_().date === date) setSetting_('game_score', clear ? '' : "'" + b + '-' + w);
+  } finally { lock.releaseLock(); }
+  bust_('Games'); cache_().remove('results'); cache_().remove('results_stale');
+  return { ok: true, score: clear ? null : { black: b, white: w } };
 }
 function setSetting_(key, value) {
   const sh = sheet_('Settings'), data = sh.getDataRange().getValues();
