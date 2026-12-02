@@ -105,7 +105,7 @@ function closeWindow() {
 }
 
 /** Run from the editor after editing Settings, Seeds or Voters by hand, so the change shows at once instead of within 5 minutes. */
-function clearCaches() { ['Voters', 'Votes', 'SelfRatings', 'Windows', 'Seeds', 'Settings', 'Photos', 'Visits', 'Checkins', 'MatchVotes', 'Games', 'Signups', 'Taps', 'Strikes', 'TopUps', 'FootClaims', 'FootVotes', 'Profiles', 'Push', 'PushLog', 'Tweaks', 'Awards', 'Drinks', 'MgrRatings', 'MatchFix'].forEach(bust_); cache_().remove('players'); }
+function clearCaches() { ['Voters', 'Votes', 'SelfRatings', 'Windows', 'Seeds', 'Settings', 'Photos', 'Visits', 'Checkins', 'MatchVotes', 'Games', 'Signups', 'Taps', 'Strikes', 'TopUps', 'FootClaims', 'FootVotes', 'Profiles', 'Push', 'PushLog', 'Tweaks', 'Awards', 'Drinks', 'MgrRatings', 'MatchFix', 'Warnings'].forEach(bust_); cache_().remove('players'); }
 
 /** One-off: strips what could link a ballot to a voter from data written before Version 20. Voters keep only a rough
  *  "rated" band (no last-vote time), ballot and check-in times become the day only, and ballot rows are shuffled so
@@ -198,6 +198,7 @@ function doPost(e) {
     if (body.action === 'setScore') return json_(setScore_(body));
     if (body.action === 'addStrike') return json_(addStrike_(body));
     if (body.action === 'ackStrikes') return json_(ackStrikes_(body));
+    if (body.action === 'strikeUnderstood') return json_(strikeUnderstood_(body));
     if (body.action === 'addTopup') return json_(addTopup_(body));
     if (body.action === 'addMoney') return json_(addMoney_(body));
     if (body.action === 'tweak') return json_(tweak_(body));
@@ -244,7 +245,7 @@ function me_(token) {
   const lg = lastGame_(), lgP = lg ? playedSet_(lg) : null;
   const last = lg ? { date: lg.date, mine: myMatch_(lg.date, token), played: !isManager_(name) && (!Object.keys(lgP).length || !!lgP[name.toLowerCase()]), live: liveFor_(lg, name, token) } : null;
   return { ok: true, name: name, window: win, open: open, seeds: seeds, mine: mine, feedback: shuffle_(feedback), minShared: MIN_SHARED, game: gm, last: last,
-           traits: TRAITS, maxTraits: MAX_TRAITS, self: self, isAdmin: isAdmin_(name), tweaks: isAdmin_(name) ? tweaks_() : undefined, voteAll: voteAll_(name), topups: topupsFor_(name), footVotes: myFootVotes_(name), push: myPush_(name), strikes: myStrikes_(name), gates: fixturesPublic_().reduce(function (o, f) { const gc = gateFor_(f.date); if (gc) o[f.date] = gc; return o; }, {}), potTopups: POTS_[name.toLowerCase()] ? topupsFor_(POTS_[name.toLowerCase()]) : null, awards: myAwards_(token), rsvp: myRsvp_(name), mgrMine: isManager_(name) ? mgrMine_() : undefined };
+           traits: TRAITS, maxTraits: MAX_TRAITS, self: self, isAdmin: isAdmin_(name), tweaks: isAdmin_(name) ? tweaks_() : undefined, voteAll: voteAll_(name), topups: topupsFor_(name), footVotes: myFootVotes_(name), push: myPush_(name), strikes: myStrikes_(name), skWarned: !!strikeResets_()[name.toLowerCase()], gates: fixturesPublic_().reduce(function (o, f) { const gc = gateFor_(f.date); if (gc) o[f.date] = gc; return o; }, {}), potTopups: POTS_[name.toLowerCase()] ? topupsFor_(POTS_[name.toLowerCase()]) : null, awards: myAwards_(token), rsvp: myRsvp_(name), mgrMine: isManager_(name) ? mgrMine_() : undefined };
 }
 
 /* ───────── top-ups ─────────
@@ -431,7 +432,7 @@ function buildResults_() {
   try { applyTweaks_(cur); } catch (e) { console.error('applyTweaks_ ' + e); }
   const out = { ok: true, window: win, open: open, minVotes: MIN_VOTES, priorWeight: PRIOR_WEIGHT, requireCode: !!String(settings_().claim_code || '').trim(), photos: photos_(), claimed: claimedNames_(), players: strip(cur), prev: prevWin ? strip(aggregate_(all.filter(function (r) { return r[0] === prevWin; }), seeds)) : {}, prevWindow: prevWin };
   out.game = gamePublic_(); out.motm = motmTally_(); out.games = games; out.awards = awardsPublic_(); out.drinks = drinksPublic_();
-  const lg = lastGame_(), ng = nextGame_(); out.last = lg ? gamePublic_(lg) : null; out.next = ng ? gamePublic_(ng) : null; out.fixtures = fixturesPublic_(); out.strikes = strikesPublic_(); out.footReviews = footReviews_(); out.profiles = profiles_();
+  const lg = lastGame_(), ng = nextGame_(); out.last = lg ? gamePublic_(lg) : null; out.next = ng ? gamePublic_(ng) : null; out.fixtures = fixturesPublic_(); out.strikes = strikesPublic_(); out.strikeCount = countingStrikes_(); out.strikeWarned = Object.keys(strikeResets_()); out.footReviews = footReviews_(); out.profiles = profiles_();
   out.ballots = tab_('Voters').filter(function (r) { return r[3] && String(r[5] || '') && String(r[5]) !== '0'; }).length;   // people who have voted (a voter can hold an older anonymous ballot and a newer named one, so ballot ids would count them twice)
   const js = JSON.stringify(out); cache_().put('results', js, 300); cache_().put('results_stale', js, 21600);
   pushTickThrottled_();
@@ -1123,7 +1124,8 @@ function withdraw_(body) {
   } finally { lock.releaseLock(); }
   bust_('Signups'); if (done && strike) bust_('Strikes'); if (done) syncSheetSafe_(date);
   if (done) { try { notifyPromoted_(date, before); } catch (e) { console.error(e); }
-    if (strike) { pushStrikes_(); pushSafe_([adminName_()], 'latedrop', 'Late drop-out: ' + strike, 'Pulled out of ' + dayLabel_(date) + ' inside 36 hours · strike ' + Math.min(3, (strikesPublic_()[strike] || []).length) + ' of 3.', '/#admin'); } }
+    if (strike) { pushStrikes_(); const sn = countOf_(strike), warned = !!strikeResets_()[strike.toLowerCase()];
+      pushSafe_([adminName_()], 'latedrop', 'Late drop-out: ' + strike, 'Pulled out of ' + dayLabel_(date) + ' inside 36 hours · strike ' + Math.min(3, sn) + ' of 3' + (sn >= 3 ? (warned ? ' · KES ' + STRIKE_FINE_ + ' fine due' : ' · first time: a warning') : '') + '.', '/#admin'); } }
   return done ? { ok: true, fixtures: fixturesPublic_(), strikes: strikesPublic_(), strike: strike || '' } : { ok: false, error: 'Not on that list.' };
 }
 /* ───────── fill the attendance sheet from sign-ups ─────────
@@ -1502,7 +1504,35 @@ function strikesPublic_() {
 function myStrikes_(name) {
   if (!ss_().getSheetByName('Strikes')) return [];
   return tab_('Strikes').filter(function (r) { return String(r[2]).toLowerCase() === name.toLowerCase() && strikeLive_(r); })
-    .map(function (r) { return { date: String(r[0]).slice(0, 10), ts: String(r[1]).replace(/^'/, ''), seen: !!r[5], fee: feeOfDate_(String(r[0]).slice(0, 10)) }; });
+    .map(function (r) { const ts = String(r[1]).replace(/^'/, ''), w = strikeResets_()[name.toLowerCase()];
+      return { date: String(r[0]).slice(0, 10), ts: ts, seen: !!r[5], fee: feeOfDate_(String(r[0]).slice(0, 10)), counts: !(w && ts <= w) }; });
+}
+/* Three strikes. The first time a player reaches 3, it's a warning: they tap "Understood", their count goes back to 0
+   (the strikes stay on record and are still charged; only the count resets) and it's written in the Warnings tab
+   (name, ts, strikes). Reaching 3 again after that is a KES 1,050 fine. */
+const STRIKE_FINE_ = 1050;
+function strikeResets_() {
+  const out = {}; if (!ss_().getSheetByName('Warnings')) return out;
+  tab_('Warnings').forEach(function (r) { const n = String(r[0] || '').toLowerCase(), t = String(r[1] || '').replace(/^'/, ''); if (n && t && (!out[n] || t > out[n])) out[n] = t; });
+  return out;
+}
+/** name → game dates of the strikes that count toward 3 now (not cleared, didn't play after all, after their warning). */
+function countingStrikes_() {
+  const out = {}; if (!ss_().getSheetByName('Strikes')) return out; const rs = strikeResets_();
+  tab_('Strikes').forEach(function (r) { if (!strikeLive_(r)) return; const n = String(r[2]), ts = String(r[1]).replace(/^'/, ''), w = rs[n.toLowerCase()];
+    if (w && ts <= w) return; (out[n] = out[n] || []).push(String(r[0]).replace(/^'/, '').slice(0, 10)); });
+  return out;
+}
+function countOf_(name) { const c = countingStrikes_(), k = Object.keys(c).filter(function (n) { return n.toLowerCase() === String(name).toLowerCase(); })[0]; return k ? c[k].length : 0; }
+function strikeUnderstood_(body) {
+  const me = voterName_(body.t); if (!me) return { ok: false, error: 'Find your card first.' };
+  if (strikeResets_()[me.toLowerCase()]) return { ok: false, error: 'You’ve already had your warning.' };
+  const n = countOf_(me); if (n < 3) return { ok: false, error: 'You’re not on 3 strikes.' };
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try { const sh = sheet_('Warnings'); if (sh.getLastRow() === 0) sh.appendRow(['name', 'ts', 'strikes']); sh.appendRow([me, "'" + new Date().toISOString(), n]); } finally { lock.releaseLock(); }
+  bust_('Warnings'); ackStrikes_(body); cache_().remove('results'); cache_().remove('results_stale');
+  try { pushSafe_([adminName_()], 'latedrop', me + ' had their 3-strike warning', 'They tapped Understood: back to 0. Next time they reach 3 it’s a KES ' + STRIKE_FINE_ + ' fine.', '/#admin'); } catch (e) { console.error(e); }
+  return { ok: true, strikeCount: countingStrikes_(), strikeWarned: Object.keys(strikeResets_()) };
 }
 function ackStrikes_(body) {
   const me = voterName_(body.t); if (!me) return { ok: false };
@@ -1530,12 +1560,12 @@ function pushForm_() {
 }
 function pushStrikes_() {
   if (!props_().getProperty('push_secret') || !ss_().getSheetByName('Strikes')) return;
-  const all = strikesPublic_(), subs = {}; pushRows_().forEach(function (r) { subs[String(r[1]).toLowerCase()] = 1; });
+  const all = countingStrikes_(), rs = strikeResets_(), subs = {}; pushRows_().forEach(function (r) { subs[String(r[1]).toLowerCase()] = 1; });
   tab_('Strikes').forEach(function (r) {
     if (!strikeLive_(r) || r[5] || !subs[String(r[2]).toLowerCase()]) return;   // wait until they have notifications on
     const name = String(r[2]), date = String(r[0]).replace(/^'/, '').slice(0, 10), n = Math.min(3, (all[name] || []).length);
     pushOnce_('strike|' + name + '|' + date, function () {
-      pushSafe_([name], 'strike', 'You got a strike', 'You came off ' + dayLabel_(date) + ' inside 36 hours of kick-off, so you\'ve been charged KES ' + feeOfDate_(date) + '. Strike ' + n + ' of 3.', '/#home');
+      pushSafe_([name], 'strike', n >= 3 ? (rs[name.toLowerCase()] ? '3 strikes: KES ' + STRIKE_FINE_ + ' fine' : '3 strikes: this one\'s a warning') : 'You got a strike', 'You came off ' + dayLabel_(date) + ' inside 36 hours of kick-off, so you\'ve been charged KES ' + feeOfDate_(date) + '. Strike ' + n + ' of 3.', '/#home');
     });
   });
 }
