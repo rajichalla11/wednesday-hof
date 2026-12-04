@@ -105,7 +105,7 @@ function closeWindow() {
 }
 
 /** Run from the editor after editing Settings, Seeds or Voters by hand, so the change shows at once instead of within 5 minutes. */
-function clearCaches() { ['Voters', 'Votes', 'SelfRatings', 'Windows', 'Seeds', 'Settings', 'Photos', 'Visits', 'Checkins', 'MatchVotes', 'Games', 'Signups', 'Taps', 'Strikes', 'TopUps', 'FootClaims', 'FootVotes', 'Profiles', 'Push', 'PushLog', 'Tweaks', 'Awards', 'Drinks', 'MgrRatings', 'MatchFix', 'Warnings'].forEach(bust_); cache_().remove('players'); }
+function clearCaches() { ['Voters', 'Votes', 'SelfRatings', 'Windows', 'Seeds', 'Settings', 'Photos', 'Visits', 'Checkins', 'MatchVotes', 'Games', 'Signups', 'Taps', 'Strikes', 'TopUps', 'FootClaims', 'FootVotes', 'Profiles', 'Push', 'PushLog', 'Tweaks', 'Awards', 'Drinks', 'MgrRatings', 'MatchFix', 'Warnings', 'AwardVoted'].forEach(bust_); cache_().remove('players'); }
 
 /** One-off: strips what could link a ballot to a voter from data written before Version 20. Voters keep only a rough
  *  "rated" band (no last-vote time), ballot and check-in times become the day only, and ballot rows are shuffled so
@@ -244,8 +244,9 @@ function me_(token) {
   const g = gameInfo_(), gm = g.date ? { date: g.date, time: g.time, gate: g.gate, teams: g.teams, score: g.score, list: g.list, standby: g.standby, size: g.size, in: !!squad_(g.date)[name.toLowerCase()], mine: myMatch_(g.date, token) } : null;
   const lg = lastGame_(), lgP = lg ? playedSet_(lg) : null;
   const last = lg ? { date: lg.date, mine: myMatch_(lg.date, token), played: !isManager_(name) && (!Object.keys(lgP).length || !!lgP[name.toLowerCase()]), live: liveFor_(lg, name, token) } : null;
+  const myAw = myAwards_(token); if (Object.keys(myAw).length) try { markAwardVoted_(name); } catch (_) {}   // ticks voters who voted before the list existed, next time they open the site
   return { ok: true, name: name, window: win, open: open, seeds: seeds, mine: mine, feedback: shuffle_(feedback), minShared: MIN_SHARED, game: gm, last: last,
-           traits: TRAITS, maxTraits: MAX_TRAITS, self: self, isAdmin: isAdmin_(name), tweaks: isAdmin_(name) ? tweaks_() : undefined, voteAll: voteAll_(name), topups: topupsFor_(name), footVotes: myFootVotes_(name), push: myPush_(name), strikes: myStrikes_(name), skWarned: !!strikeResets_()[name.toLowerCase()], gates: fixturesPublic_().reduce(function (o, f) { const gc = gateFor_(f.date); if (gc) o[f.date] = gc; return o; }, {}), potTopups: POTS_[name.toLowerCase()] ? topupsFor_(POTS_[name.toLowerCase()]) : null, awards: myAwards_(token), rsvp: myRsvp_(name), mgrMine: isManager_(name) ? mgrMine_() : undefined };
+           traits: TRAITS, maxTraits: MAX_TRAITS, self: self, isAdmin: isAdmin_(name), tweaks: isAdmin_(name) ? tweaks_() : undefined, voteAll: voteAll_(name), topups: topupsFor_(name), footVotes: myFootVotes_(name), push: myPush_(name), strikes: myStrikes_(name), skWarned: !!strikeResets_()[name.toLowerCase()], gates: fixturesPublic_().reduce(function (o, f) { const gc = gateFor_(f.date); if (gc) o[f.date] = gc; return o; }, {}), potTopups: POTS_[name.toLowerCase()] ? topupsFor_(POTS_[name.toLowerCase()]) : null, awards: myAw, awardVoted: isAdmin_(name) ? awardVoted_() : undefined, rsvp: myRsvp_(name), mgrMine: isManager_(name) ? mgrMine_() : undefined };
 }
 
 /* ───────── top-ups ─────────
@@ -927,7 +928,16 @@ function award_(body) {
     rows.forEach(function (r) { insertRandom_(sh, ["'" + r[0]].concat(r.slice(1))); });
   } finally { lock.releaseLock(); }
   bust_('Awards'); cache_().remove('results');
+  try { markAwardVoted_(me); } catch (_) {}
   return { ok: true, awards: awardsPublic_(), mine: myAwards_(body.t) };
+}
+/* AwardVoted tab: name only, one row per person who has voted, in random order. Never the picks, a day or a ballot id,
+   so it says who has voted but not how. Admin only (sent in me_). */
+function awardVoted_() { return ss_().getSheetByName('AwardVoted') ? tab_('AwardVoted').map(function (r) { return String(r[0]); }).filter(Boolean) : []; }
+function markAwardVoted_(name) {
+  if (awardVoted_().some(function (n) { return n.toLowerCase() === name.toLowerCase(); })) return;
+  const sh = sheet_('AwardVoted'); if (sh.getLastRow() === 0) sh.appendRow(['name']);
+  insertRandom_(sh, [name]); bust_('AwardVoted');
 }
 function myAwards_(t) {
   if (!ss_().getSheetByName('Awards')) return {};
@@ -1026,9 +1036,10 @@ function clearMine_(body) {
   const b = awardBallot_(body.t), lock = LockService.getScriptLock(); lock.waitLock(10000); let nb = 0, nr = 0;
   try {
     const aw = ss_().getSheetByName('Awards'); if (aw) { const d = aw.getDataRange().getValues(); for (let i = d.length - 1; i >= 1; i--) if (d[i][1] === b) { aw.deleteRow(i + 1); nb++; } }
+    const av = ss_().getSheetByName('AwardVoted'); if (av) { const d = av.getDataRange().getValues(); for (let i = d.length - 1; i >= 1; i--) if (String(d[i][0]).toLowerCase() === me.toLowerCase()) av.deleteRow(i + 1); }
     const dr = ss_().getSheetByName('Drinks'); if (dr) { const d = dr.getDataRange().getValues(); for (let i = d.length - 1; i >= 1; i--) if (String(d[i][1]).toLowerCase() === me.toLowerCase()) { dr.deleteRow(i + 1); nr++; } }
   } finally { lock.releaseLock(); }
-  bust_('Awards'); bust_('Drinks'); cache_().remove('results'); cache_().remove('results_stale');
+  bust_('Awards'); bust_('Drinks'); bust_('AwardVoted'); cache_().remove('results'); cache_().remove('results_stale');
   return { ok: true, ballotRows: nb, rsvpRows: nr, awards: awardsPublic_(), drinks: drinksPublic_() };
 }
 /** Admin only, and only once voting has closed: the top 3 for every award, to prepare for (and present at) the drinks. */

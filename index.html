@@ -661,6 +661,8 @@
   .fx-warn .btn:not(.ghost) { background: #ff6b5e; border-color: #ff6b5e; color: #1a0705; }
   .me-sk { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--fg-3); } .me-sk .sk { margin-left: 0; }
   .sk-add { margin-bottom: 10px; } .sk-add select { height: 40px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--surface-2); color: var(--fg); padding: 0 10px; font: inherit; font-size: 13px; } .sk-add small { font-size: 12px; color: var(--fg-3); }
+.awv p { margin: 0 0 10px; } .awv-col { margin: 10px 0; } .awv-col small { display: block; margin-top: 6px; }
+.awv-names { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; } .awv-names i { font-style: normal; font-size: 13px; padding: 3px 9px; border-radius: 999px; background: var(--surface-3); } .awv-names.on i { opacity: .7; }
   .sk-list { display: grid; gap: 8px; } .sk-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; border: 1px solid var(--line-2); border-radius: 12px; } .sk-row small { flex: 1; color: var(--fg-3); font-size: 12px; } .sk-row .sk { margin-left: 0; }
   button.me-bal { border: 0; background: none; font: inherit; color: inherit; cursor: pointer; padding: 0; text-align: right; } button.me-bal span { display: inline-flex; align-items: center; gap: 6px; } button.me-bal .fx-chev { width: 7px; height: 7px; } button.me-bal.open .fx-chev { transform: rotate(-135deg) translate(-2px, -2px); }
   .bb[hidden] { display: none; } .bb { display: grid; gap: 8px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); }
@@ -3106,6 +3108,7 @@ async function renderYou() {
     <section><div class="sh"><h2>All games</h2><span>Fix the score, teams or who played for any game</span></div><div id="games-admin"></div></section>
     <section><div class="sh"><h2>Add money</h2><span>Goes on the sheet as paid in · they get a notification</span></div><div id="topups-admin"></div></section>
     <section><div class="sh"><h2>Strikes</h2><span>Dropping out of a spot within 36 hours of kick-off</span></div><div id="strikes-admin"></div></section>
+    <section><div class="sh"><h2>Awards votes</h2><span>Who has voted · names only, never their picks</span></div><div id="awv-admin"></div></section>
     <section><div class="sh"><h2>Man of the match</h2><span>The vote decides unless you pick someone</span></div><div id="motm-admin"><div class="loading">Loading…</div></div></section>
     <section><div class="sh"><h2>Send a notification</h2><span>To everyone, or just the people you pick</span></div><div id="bc-body"></div></section>
     <section><div class="sh"><h2>Who's been on</h2><span>Most recent first · one entry per visit</span></div><div id="seen-body"><div class="loading">Loading…</div></div></section>
@@ -3117,7 +3120,7 @@ async function renderYou() {
     <section><div class="sh"><h2>Starting points</h2><span>The suggested level voters see · saves as you type</span></div><div id="seed-body"><div class="loading">Loading…</div></div></section>
     <section><div class="sh"><h2>Self-ratings</h2><span>How players rated themselves</span></div><div id="admin-body"><div class="loading">Loading…</div></div></section>` : ''}`;
   const aw = document.getElementById('admin-wrap');   // the admin's panels live on their own tab so Home stays short
-  if (aw) { aw.innerHTML = v.isAdmin ? adminShellHtml() : ''; if (v.isAdmin) { const ORDER = ['ga-teams', 'games-admin', 'motm-admin', 'lift-body', 'plx-body', 'pending-body', 'strikes-admin', 'seed-body', 'admin-body', 'topups-admin', 'bc-body', 'seen-body', 'activity-body', 'named-body'], rank = sec => { const i = ORDER.findIndex(id => sec.querySelector('#' + id)); return i < 0 ? 99 : i; };
+  if (aw) { aw.innerHTML = v.isAdmin ? adminShellHtml() : ''; if (v.isAdmin) { const ORDER = ['ga-teams', 'games-admin', 'motm-admin', 'lift-body', 'plx-body', 'pending-body', 'strikes-admin', 'awv-admin', 'seed-body', 'admin-body', 'topups-admin', 'bc-body', 'seen-body', 'activity-body', 'named-body'], rank = sec => { const i = ORDER.findIndex(id => sec.querySelector('#' + id)); return i < 0 ? 99 : i; };
       [...meb.querySelectorAll(':scope > section')].sort((x, y) => rank(x) - rank(y)).forEach(sec => { sec.classList.add('adm-sec'); sec.dataset.grp = admGroupOf(sec); aw.appendChild(sec);
         const fk = ['seed-body', 'admin-body', 'named-body', 'games-admin'].find(id => sec.querySelector('#' + id));
         if (fk) { sec.classList.add('adm-fold'); if (!ADM_UNFOLD.has(fk)) sec.classList.add('folded'); const h = sec.querySelector('.sh'); h.insertAdjacentHTML('beforeend', '<i class="fx-chev"></i>'); h.onclick = () => { sec.classList.toggle('folded'); ADM_UNFOLD[sec.classList.contains('folded') ? 'delete' : 'add'](fk); }; } }); admShow(ADM_GRP); try { renderGamesAdmin(); } catch (_) {} } }
@@ -4521,6 +4524,18 @@ async function removeTopup(ts, name, btn) {
   btn.disabled = true; let res; try { res = await api(null, { action: 'removeTopup', t: TOKEN, ts, name }); } catch (e) { res = { ok: false }; }
   if (res.ok) { window.__ADMIN.topups = res.list; renderTopupsAdmin(); } else btn.disabled = false;
 }
+/* Awards: who has voted (names only). People who voted before the list existed get ticked the next time they open the site. */
+function renderAwardVotedAdmin() {
+  const el = document.getElementById('awv-admin'); if (!el) return;
+  const voted = (VOTER && VOTER.awardVoted) || [], vl = new Set(voted.map(n => n.toLowerCase()));
+  const total = (RATINGS && RATINGS.awards && RATINGS.awards.voters) || voted.length, untick = Math.max(0, total - voted.length);
+  const claimed = ((RATINGS && RATINGS.claimed) || []).filter((n, i, a) => a.indexOf(n) === i);
+  const notYet = claimed.filter(n => !vl.has(n.toLowerCase())).sort((a, b) => a.localeCompare(b)), done = voted.slice().sort((a, b) => a.localeCompare(b));
+  const open = !(RATINGS && RATINGS.awards && RATINGS.awards.open === false);
+  el.innerHTML = `<div class="awv"><p class="muted"><b>${total}</b> voted${untick ? ` · ${untick} of them voted before this list started and get ticked next time they open the site` : ''}${open ? '' : ' · voting has closed'}.</p>
+    <div class="awv-col"><span class="label">Not ticked yet · ${notYet.length}</span><div class="awv-names">${notYet.map(n => `<i>${esc(n)}</i>`).join('') || '<span class="muted">Everyone who has signed in</span>'}</div>${untick ? `<small class="muted">Includes the ${untick} not ticked yet. Signed-in members only.</small>` : '<small class="muted">Signed-in members only.</small>'}</div>
+    <div class="awv-col"><span class="label">Voted · ${done.length}</span><div class="awv-names on">${done.map(n => `<i>${esc(n)}</i>`).join('') || '<span class="muted">No one ticked yet</span>'}</div></div></div>`;
+}
 function renderStrikesAdmin() {
   const el = document.getElementById('strikes-admin'); if (!el) return;
   const ae = document.activeElement; if (ae && el.contains(ae) && /^(INPUT|SELECT)$/.test(ae.tagName)) return;   // don't wipe a name being typed
@@ -4859,7 +4874,7 @@ function renderGameday() {
   try { renderWeek(); } catch (e) { console.error(e); }
   try { renderStats(); } catch (e) { console.error(e); }
   try { if (VOTER && VOTER.isAdmin && !document.querySelector('#games-admin .ga[open]')) renderGamesAdmin(); } catch (e) { console.error(e); }
-  try { if (VOTER && VOTER.isAdmin) { renderStrikesAdmin(); renderAdminTodo(); } } catch (e) { console.error(e); }
+  try { if (VOTER && VOTER.isAdmin) { renderStrikesAdmin(); renderAwardVotedAdmin(); renderAdminTodo(); } } catch (e) { console.error(e); }
   try { renderFixtures(); } catch (e) { console.error(e); }
   const el = document.getElementById('gameday'), ll = document.getElementById('lastline'); if (!el) return;
   const L = RATINGS && RATINGS.ok && ALL_PLAYERS.length ? RATINGS.last : null, now = Date.now();
