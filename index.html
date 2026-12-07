@@ -604,6 +604,15 @@
   .fx-fee { width: 84px; height: 36px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--bg); color: var(--fg); font: inherit; padding: 0 8px; } .fx-fee-l { font-size: 12px; color: var(--fg-3); }
   .fx-chk { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--fg-2); width: 100%; } .fx-fmt small { font-size: 12px; color: var(--fg-3); }
   .gd-shirt.r { background: #d9352b; border-color: #d9352b; }
+  .sc3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .sc3 > span { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 6px; border-radius: 12px; background: color-mix(in srgb, var(--fg) 4%, transparent); border: 1px solid transparent; }
+  .sc3 .t { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--fg-2); }
+  .sc3 b { font-size: 30px; font-weight: 800; line-height: 1; letter-spacing: -.02em; }
+  .sc3 .won { border-color: color-mix(in srgb, var(--gold) 55%, transparent); background: color-mix(in srgb, var(--gold) 9%, transparent); } .sc3 .won .t { color: var(--fg); } .sc3 .won b { color: var(--gold); }
+  .sc3 .level .t { color: var(--fg); } .sc3 .lost b { color: var(--fg-3); }
+  .sc3 .mine .t::after { content: 'You'; font-size: 9px; letter-spacing: .08em; padding: 2px 5px; border-radius: 4px; background: color-mix(in srgb, var(--gold) 20%, transparent); color: var(--gold); }
+  .mc-sc3 { padding: 4px 16px 12px; } .ll-in .sc3 { margin: 2px 0; }
+  .gd-score-adm .gd-sc3 { gap: 10px; } .gd-sc3 label { display: inline-flex; align-items: center; gap: 5px; }
   .mc-score.mc-3, .gd-score.gd-3 { display: flex; justify-content: center; gap: 18px; } .mc-score.mc-3 .side, .gd-score.gd-3 .side { justify-content: center; }
   .mc-teams.mc-teams3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .gd-teams.gd-teams3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .gd-tl { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
   @media (max-width: 560px) { .mc-teams.mc-teams3, .gd-teams.gd-teams3 { grid-template-columns: 1fr; } }
@@ -4039,7 +4048,9 @@ function splashFor() {
       else if (inList) picks.push([1, `${ko} · <b>You're in</b>`, 'gd|' + fx.date]);
       else picks.push([5, left ? `${ko} · <b>${left} spot${left === 1 ? '' : 's'} left</b>` : `${ko} · Full`, '']); }
     const L = (R.games || []).filter(g => g.b != null && g.w != null && koOf(g) < now && now - koOf(g) < 40 * 3600000).sort((a, b) => b.date.localeCompare(a.date))[0];
-    if (L && me) { const side = has(L.black, me.name) ? 'b' : has(L.white, me.name) ? 'w' : '';   // only for people who played, from their side
+    if (L && me && L.r != null) { const k = SC3.find(t => has(L[t], me.name)), s3 = { red: L.r, black: L.b, white: L.w }, all3 = SC3.map(t => s3[t]).join('–');
+      if (k) { const x = won3(s3, k); picks.push([2, has(L.motm, me.name) ? `${all3} · <b>You were man of the match</b>` : x === ' won' ? `<b>${TEAM_NAME[k]} won ${all3}</b>` : x === ' level' ? `<b>${TEAM_NAME[k]} level at the top · ${all3}</b>` : `${TEAM_NAME[k]} scored ${s3[k]} · <b>next one's yours</b>`, 'ag|' + L.date]); } }
+    else if (L && me) { const side = has(L.black, me.name) ? 'b' : has(L.white, me.name) ? 'w' : '';   // only for people who played, from their side
       if (side) { const us = side === 'b' ? L.b : L.w, them = side === 'b' ? L.w : L.b;
         const line = has(L.motm, me.name) ? `${us}–${them} · <b>You were man of the match</b>` : us > them ? `<b>You won ${us}–${them}</b>` : us < them ? `Lost ${us}–${them} · <b>next one's yours</b>` : `<b>Drew ${us}–${them}</b>`;
         picks.push([2, line, 'ag|' + L.date]); } }
@@ -4131,8 +4142,10 @@ function formFor(p, limit = 8) {
     const inB = (g.black || []).includes(p.name), inW = (g.white || []).includes(p.name), inR = (g.red || []).includes(p.name), inL = (g.list || []).includes(p.name), rt = g.ratings && g.ratings[p.name];
     if (!inB && !inW && !inR && !inL && !rt) continue;
     const side = inB ? 'black' : inW ? 'white' : inR ? 'red' : '';
-    let res = ''; if (side && side !== 'red' && !(g.red || []).length && g.b != null && g.w != null) { const m = side === 'black' ? g.b : g.w, t = side === 'black' ? g.w : g.b; res = m > t ? 'W' : m < t ? 'L' : 'D'; }
-    out.push({ g, side, res, score: g.b != null && g.w != null ? (side === 'white' ? `${g.w}–${g.b}` : `${g.b}–${g.w}`) : '', rt: rt ? rt.avg : null, n: rt ? rt.n : 0, motm: (g.motm || []).includes(p.name) });
+    const s3 = g.r != null && g.b != null && g.w != null ? { red: g.r, black: g.b, white: g.w } : null;
+    let res = ''; if (s3 && side) { const x = won3(s3, side); res = x === ' won' ? 'W' : x === ' level' ? 'D' : 'L'; }
+    else if (side && side !== 'red' && !(g.red || []).length && g.b != null && g.w != null) { const m = side === 'black' ? g.b : g.w, t = side === 'black' ? g.w : g.b; res = m > t ? 'W' : m < t ? 'L' : 'D'; }
+    out.push({ g, side, res, score: s3 ? SC3.map(k => s3[k]).join('–') : g.b != null && g.w != null ? (side === 'white' ? `${g.w}–${g.b}` : `${g.b}–${g.w}`) : '', rt: rt ? rt.avg : null, n: rt ? rt.n : 0, motm: (g.motm || []).includes(p.name) });
     if (out.length >= limit) break;
   }
   return out;
@@ -4687,7 +4700,7 @@ function renderGamesAdmin() {
   if (!games.length) { el.innerHTML = `<div class="empty">No games yet.</div>`; return; }
   el.innerHTML = `<div class="ga-list">${games.map(g => {
     const hasT = (g.black || []).length || (g.white || []).length, n = hasT ? g.black.length + g.white.length : (g.list || []).length;
-    const sc = g.b != null && g.w != null ? `Black ${g.b}–${g.w} White` : 'No score', future = koOf(g) > Date.now();
+    const sc = g.b != null && g.w != null ? (g.r != null ? `Red ${g.r} · Black ${g.b} · White ${g.w}` : `Black ${g.b}–${g.w} White`) : 'No score', future = koOf(g) > Date.now();
     const text = hasT ? teamsToText({ black: g.black, white: g.white }) : (g.list || []).map((x, i) => `${i + 1}. ${x}`).join('\n');
     return `<details class="ga" data-date="${g.date}" ${GA_OPEN === g.date ? 'open' : ''} ontoggle="if (this.open) GA_OPEN = this.dataset.date">
       <summary><b>${esc(dayOf(g))}</b><span>${future ? 'Upcoming' : sc} · ${g.size || 6}-a-side${n ? ` · ${n} ${future ? 'in' : 'played'}` : ''}</span><i>Edit</i></summary>
@@ -4702,6 +4715,7 @@ function renderGamesAdmin() {
         <textarea class="gp-ta" id="ga-x-${g.date}" rows="4" spellcheck="false" oninput="fillTeamBoxes('ga-x-${g.date}', 'ga-${g.date}'); gaPreview('${g.date}')" placeholder="1. Priyam&#10;2. Rahul&#10;…">${esc(hasT ? '' : text)}</textarea>
         <div class="ga-preview" id="ga-p-${g.date}">${lineupPreviewHtml(hasT ? { teams: { black: g.black, white: g.white } } : { list: g.list || [] }, g.size || 6)}</div>
         <div class="gp-score" style="margin-top:12px"><span class="gp-side"><i class="gd-shirt b"></i>Black</span><input id="ga-b-${g.date}" inputmode="numeric" maxlength="2" value="${g.b != null ? g.b : ''}" placeholder="–" aria-label="Black goals"><span class="gp-dash">–</span><input id="ga-w-${g.date}" inputmode="numeric" maxlength="2" value="${g.w != null ? g.w : ''}" placeholder="–" aria-label="White goals"><span class="gp-side"><i class="gd-shirt w"></i>White</span></div>
+        ${isThree(g) ? `<div class="gp-score" style="margin-top:8px"><span class="gp-side"><i class="gd-shirt r"></i>Red</span><input id="ga-r-${g.date}" inputmode="numeric" maxlength="2" value="${g.r != null ? g.r : ''}" placeholder="–" aria-label="Red goals"></div>` : ''}
         <div class="gp-foot" style="margin-top:12px"><span class="muted" id="ga-st-${g.date}"></span><button class="btn" onclick="gaSave('${g.date}', this)">Save</button></div>
       </div></details>`; }).join('')}</div>`;
 }
@@ -4710,7 +4724,7 @@ async function gaSave(date, btn) {
   const st = document.getElementById('ga-st-' + date), L = lineupWithBoxes(document.getElementById('ga-x-' + date).value, 'ga-' + date, 99);   // no standby when fixing a game: everyone listed played
   btn.disabled = true; st.textContent = 'Saving…'; GA_OPEN = date;
   let res; try { res = await api(null, { action: 'editGame', t: TOKEN, date, time: document.getElementById('ga-t-' + date).value, size: document.getElementById('ga-s-' + date).value,
-    teams: { black: L.black, white: L.white }, list: L.black.length || L.white.length ? [] : L.list, scoreBlack: document.getElementById('ga-b-' + date).value.trim(), scoreWhite: document.getElementById('ga-w-' + date).value.trim() }); } catch (e) { res = { ok: false, error: e.message }; }
+    teams: { black: L.black, white: L.white, red: L.black.length || L.white.length ? ((RATINGS.games || []).find(x => x.date === date) || {}).red || [] : [] }, list: L.black.length || L.white.length ? [] : L.list, scoreBlack: document.getElementById('ga-b-' + date).value.trim(), scoreWhite: document.getElementById('ga-w-' + date).value.trim(), scoreRed: (document.getElementById('ga-r-' + date) || { value: '' }).value.trim() }); } catch (e) { res = { ok: false, error: e.message }; }
   btn.disabled = false;
   if (!res.ok) { RATINGS_AT = 0; await fetchResults(); const g = (RATINGS.games || []).find(x => x.date === date); st.textContent = g ? 'Saved' : (res.error || 'Failed'); renderGamesAdmin(); return; }
   st.textContent = 'Saved'; if (RATINGS && res.games) RATINGS.games = res.games;
@@ -4912,6 +4926,7 @@ function parseTeams(text) {
 }
 function recordFor(p) {
   const r = { w: 0, d: 0, l: 0 }; ((RATINGS && RATINGS.ok && RATINGS.games) || []).forEach(gm => { if (gm.b == null || gm.w == null) return;
+    if (gm.r != null) { const k = SC3.find(t => (gm[t] || []).includes(p.name)); if (!k) return; const x = won3({ red: gm.r, black: gm.b, white: gm.w }, k); if (x === ' won') r.w++; else if (x === ' level') r.d++; else r.l++; return; }
     const side = gm.black.includes(p.name) ? 'b' : gm.white.includes(p.name) ? 'w' : null; if (!side) return;
     const mine = side === 'b' ? gm.b : gm.w, theirs = side === 'b' ? gm.w : gm.b; if (mine > theirs) r.w++; else if (mine < theirs) r.l++; else r.d++; });
   return r.w + r.d + r.l ? r : null;
@@ -4921,6 +4936,16 @@ const TEAM_KEYS = ['black', 'white', 'red'], TEAM_NAME = { black: 'Black', white
 const teamsIn = T => T ? TEAM_KEYS.filter(k => (T[k] || []).length) : [];
 const teamOf = (T, n) => T ? TEAM_KEYS.find(k => (T[k] || []).includes(n)) || '' : '';
 const allTeamNames = T => T ? TEAM_KEYS.flatMap(k => T[k] || []) : [];
+/* Three-team nights score Red, Black and White, in that order. A score is { black, white } or { red, black, white }. */
+const SC3 = ['red', 'black', 'white'];
+const scoreOf = g => !g ? null : g.score || (g.b != null && g.w != null ? Object.assign({ black: g.b, white: g.w }, g.r != null ? { red: g.r } : {}) : null);
+const isThree = g => !!g && ((g.nteams || g.nt || 2) >= 3 || !!(g.teams && (g.teams.red || []).length) || (g.red || []).length > 0 || g.r != null || !!(g.score && g.score.red != null));
+const playersIn = g => !g ? 0 : (g.squad || []).length || allTeamNames(g.teams).length || (g.black || []).length + (g.white || []).length + (g.red || []).length || (g.list || []).length;
+/* How many have to rate before a night's ratings show: 3, or 6 on a big night (3 teams, or 20+ players). The server says which. */
+const minRaters = g => g && g.minR ? g.minR : isThree(g) || playersIn(g) >= 20 ? 6 : 3;
+const numWord = n => ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][n] || String(n);
+const won3 = (s, k) => { if (!s || s.red == null) return ''; const top = Math.max(s.red, s.black, s.white), n = SC3.filter(x => s[x] === top).length; return s[k] === top ? (n > 1 ? ' level' : ' won') : ' lost'; };
+const score3Html = (s, mine) => `<div class="sc3">${SC3.map(k => `<span class="${won3(s, k).trim()}${mine === k ? ' mine' : ''}"><span class="t"><i class="gd-shirt${TEAM_SHIRT[k]}"></i>${TEAM_NAME[k]}</span><b class="num">${s && s[k] != null ? s[k] : '–'}</b></span>`).join('')}</div>`;
 const closeAt = g => g && g.closes ? new Date(g.closes).getTime() : g ? new Date(g.date + 'T11:00:00+03:00').getTime() + 864e5 : 0;
 const closeWhen = g => { const t = closeAt(g), d = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Nairobi' }).format(new Date(t)), lbl = closeLbl(g);
   return d === todayNbo() ? `${lbl} today` : d === new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Nairobi' }).format(new Date(Date.now() + 864e5)) ? `${lbl} tomorrow` : lbl; };
@@ -4948,7 +4973,7 @@ let GD_OPEN = false, LAST_OPEN = false;
 function gdToggle() { GD_OPEN = !GD_OPEN; renderGameday(); }
 function lastToggle() { LAST_OPEN = !LAST_OPEN; renderGameday(); }
 const ordN = i => ['1st', '2nd', '3rd'][i] || (i + 1) + 'th';
-const resultTxt = s2 => !s2 ? '' : s2.black === s2.white ? `Draw ${s2.black}–${s2.white}` : `${s2.black > s2.white ? 'Black' : 'White'} won ${Math.max(s2.black, s2.white)}–${Math.min(s2.black, s2.white)}`;
+const resultTxt = s2 => !s2 ? '' : s2.red != null ? (() => { const ks = SC3.slice().sort((a, b) => s2[b] - s2[a]), top = ks.filter(k => s2[k] === s2[ks[0]]); return `${top.map(k => TEAM_NAME[k]).join(' & ')} ${top.length > 1 ? 'level' : 'won'} ${ks.map(k => s2[k]).join('–')}`; })() : s2.black === s2.white ? `Draw ${s2.black}–${s2.white}` : `${s2.black > s2.white ? 'Black' : 'White'} won ${Math.max(s2.black, s2.white)}–${Math.min(s2.black, s2.white)}`;
 function lastCardHtml(L, onclick, label) {
   const m = L.motm || [], mp = m.length ? ALL_PLAYERS.find(x => x.name === m[0]) : null, res = resultTxt(L.score);
   return `<button class="gd-last" onclick="${onclick}">${mp ? photo(mp, 'avatar') : '<span class="gd-last-star">★</span>'}<span class="gd-last-txt"><span class="label">${label || (m.length ? 'Man of the match' : 'Last game')}</span><b>${m.length ? `★ ${esc(m.join(', '))}` : 'Full time'}</b><small>${esc(dayOf(L))}${res ? ` · ${res}` : ''}</small></span><span class="gd-last-go">See result →</span></button>`;
@@ -4976,7 +5001,7 @@ function renderGameday() {
   if (LAST_OPEN && LG) { ll.innerHTML = `<div class="ll-wrap"><span class="label">Last game</span>${matchCardHtml(LG, true, 'lastToggle()')}</div>`; return; }
   const s2 = L.score, wonS = k => !s2 || s2.black === s2.white ? '' : s2[k] > s2[k === 'black' ? 'white' : 'black'] ? ' won' : ' lost', mp = (L.motm || []).length ? ALL_PLAYERS.find(x => x.name === L.motm[0]) : null;
   ll.innerHTML = `<button class="ll ll-sb${LAST_OPEN ? ' open' : ''}" onclick="lastToggle()"><span class="ll-in"><span class="label">Last game · ${esc(dayOf(L))}</span>
-      ${s2 ? `<span class="ll-score"><span class="sd${wonS('black')}"><i class="gd-shirt"></i>Black</span><b class="num">${s2.black}<i>–</i>${s2.white}</b><span class="sd${wonS('white')}">White<i class="gd-shirt w"></i></span></span>` : '<span class="ll-t">Full time</span>'}
+      ${s2 && s2.red != null ? score3Html(s2, VOTER && VOTER.ok ? teamOf(L.teams, VOTER.name) : '') : s2 ? `<span class="ll-score"><span class="sd${wonS('black')}"><i class="gd-shirt"></i>Black</span><b class="num">${s2.black}<i>–</i>${s2.white}</b><span class="sd${wonS('white')}">White<i class="gd-shirt w"></i></span></span>` : '<span class="ll-t">Full time</span>'}
       ${(L.motm || []).length ? `<span class="ll-motm">${mp ? photo(mp, 'avatar') : ''}<span><small>Man of the match</small><b>${esc(L.motm.join(', '))}</b></span><i>★</i></span>` : ''}</span><i class="fx-chev"></i></button>${LAST_OPEN ? '<section class="gd open" id="lastgame"></section>' : ''}`;
   if (LAST_OPEN) paintGame(document.getElementById('lastgame'), { g: L, ph: 'final' }, true, 'lastToggle()');
 }
@@ -5001,25 +5026,25 @@ function paintGame(el, view, open, toggleFn) {
     ? `<button class="gd-gate" onclick="copyGate(this)"><span><span class="label">Gate code${today ? ' · tonight' : ''}</span><b>${esc(mine.gate)}</b></span><small>Tap to copy</small></button>`
     : `<button class="gd-gate locked" onclick="${TOKEN ? '' : 'openClaim()'}"><span><span class="label">Gate code${today ? ' · tonight' : ''}</span><b>XXXXX</b></span><small>${TOKEN ? 'Loading…' : 'Find your card to see it'}</small></button>`;
   const faces = squad.slice(0, 9).map(p => photo(p, 'avatar')).join('');
-  const T = g.teams && ((g.teams.black || []).length || (g.teams.white || []).length) ? g.teams : null, sc = g.score;
+  const T = g.teams && ((g.teams.black || []).length || (g.teams.white || []).length) ? g.teams : null, sc = scoreOf(g), three3 = isThree(g);
   const checkBtn = !TOKEN && ph === 'post' ? `<button class="btn" onclick="openClaim()">Find your card to rate</button>` : TOKEN && ph === 'post' && VOTER && VOTER.ok && !VOTER.pending && playedLast(g) ? `<button class="btn" onclick="openMatch()">${Object.keys((myLast && myLast.ratings) || {}).length ? 'Edit my match ratings' : today ? 'Rate tonight' : 'Rate the game'}</button>` : '';
 
   const meName = me ? me.name : '';
   const isPost = ph === 'post' || ph === 'final';
-  const gr = g.ratings || {}, showRt = isPostPh(ph) && (g.raters || 0) >= 3 && Object.keys(gr).length > 0, rtOf = n => showRt && gr[n] && gr[n].n >= 2 ? gr[n].avg : null;
+  const gr = g.ratings || {}, minR = minRaters(g), showRt = isPostPh(ph) && (g.raters || 0) >= minR && Object.keys(gr).length > 0, rtOf = n => showRt && gr[n] && gr[n].n >= 2 ? gr[n].avg : null;
   const topRt = Object.keys(gr).filter(n => rtOf(n) != null).sort((a, b) => gr[b].avg - gr[a].avg)[0];
   const byRt = arr => showRt ? arr.slice().sort((x, y) => (rtOf(y) ?? -1) - (rtOf(x) ?? -1)) : arr;
-  const plRow = n => { const p = ALL_PLAYERS.find(x => x.name === n), v = rtOf(n), star = (g.motm || []).includes(n);
+  const plRow = n => { const p = ALL_PLAYERS.find(x => x.name === n), v = rtOf(n), star = ph === 'final' && (g.motm || []).includes(n);
     return `<div class="gd-pl${n === meName ? ' me' : ''}${p ? ' tap' : ''}"${p ? ` onclick="openPlayerByName('${esc(n).replace(/'/g, "\\'")}')"` : ''}>${p ? photo(p, 'avatar') : '<span class="avatar ph"><span class="fb">+</span></span>'}<span class="gd-pl-n">${esc(n)}${star ? ' <i class="gd-star">★</i>' : ''}</span>${showRt ? `<b class="num rt${n === topRt ? ' hi' : ''}${v == null ? ' none' : ''}">${v != null ? v.toFixed(1) : '–'}</b>` : ''}</div>`; };
   const pChip = (n, extra) => { const p = ALL_PLAYERS.find(x => x.name === n); return `<span class="gd-chip${n === meName ? ' me' : ''}">${p ? photo(p, 'avatar') : '<span class="avatar ph"><span class="fb">+</span></span>'}${esc(n)}${extra || ''}</span>`; };
   const sec = (label, meta, body) => `<div class="gd-sec">${label ? `<div class="gd-h"><span class="label">${label}</span>${meta ? `<small>${meta}</small>` : ''}</div>` : ''}${body}</div>`;
   const spots = 2 * (g.size || 6), list = g.list || [], sbList = (ph === 'pre' || ph === 'live') ? (g.standby || []) : [];
   const won = side => !sc || sc.black === sc.white ? '' : (sc[side] > sc[side === 'black' ? 'white' : 'black'] ? ' won' : ' lost');
-  const scoreline = `<div class="gd-score"><span class="side${won('black')}"><i class="gd-shirt"></i>Black</span>${sc ? `<span class="mid num">${sc.black}<i>–</i>${sc.white}</span>` : '<span class="mid vs">vs</span>'}<span class="side w${won('white')}">White<i class="gd-shirt w"></i></span></div>`;
+  const scoreline = three3 ? score3Html(sc, T ? teamOf(T, meName) : '') : `<div class="gd-score"><span class="side${won('black')}"><i class="gd-shirt"></i>Black</span>${sc ? `<span class="mid num">${sc.black}<i>–</i>${sc.white}</span>` : '<span class="mid vs">vs</span>'}<span class="side w${won('white')}">White<i class="gd-shirt w"></i></span></div>`;
   const left = spots - list.length;
-  const rtNote = !isPost ? '' : showRt ? `<div class="gd-note gd-rtnote">Match ratings out of 10 · ${g.raters} rated${ph === 'post' ? ' so far' : ''} · tap a player for their card</div>` : ph === 'post' && (g.raters || 0) >= 3 ? `<div class="gd-note gd-rtnote">${rtHiddenNote(g)}</div>` : `<div class="gd-note gd-rtnote">Match ratings show once three players have rated${g.raters ? ` · ${g.raters} so far` : ''}.</div>`;
+  const rtNote = !isPost ? '' : showRt ? `<div class="gd-note gd-rtnote">Match ratings out of 10 · ${g.raters} rated${ph === 'post' ? ' so far' : ''} · tap a player for their card</div>` : ph === 'post' && (g.raters || 0) >= minR ? `<div class="gd-note gd-rtnote">${rtHiddenNote(g)}</div>` : `<div class="gd-note gd-rtnote">Match ratings show once ${numWord(minR)} players have rated${g.raters ? ` · ${g.raters} so far` : ''}.</div>`;
   const three = teamsIn(T).length > 2, threeHead = `<div class="gd-score gd-3">${teamsIn(T).map(k => `<span class="side"><i class="gd-shirt${TEAM_SHIRT[k]}"></i>${TEAM_NAME[k]}</span>`).join('<span class="mid vs">·</span>')}</div>`;
-  const lineupSec = T && three ? sec('', '', threeHead + `<div class="gd-teams gd-teams3">${teamsIn(T).map(k => `<div class="gd-team"><div class="label gd-tl"><i class="gd-shirt${TEAM_SHIRT[k]}"></i>${TEAM_NAME[k]}</div>${byRt(T[k]).map(plRow).join('')}</div>`).join('')}</div>` + rtNote)
+  const lineupSec = T && three ? sec('', '', (sc ? scoreline + '<div style="height:12px"></div>' : threeHead) + `<div class="gd-teams gd-teams3">${teamsIn(T).map(k => `<div class="gd-team"><div class="label gd-tl"><i class="gd-shirt${TEAM_SHIRT[k]}"></i>${TEAM_NAME[k]}</div>${byRt(T[k]).map(plRow).join('')}</div>`).join('')}</div>` + rtNote)
     : T ? sec('', '', scoreline + `<div class="gd-teams"><div class="gd-team">${byRt(T.black || []).map(plRow).join('')}</div><div class="gd-team">${byRt(T.white || []).map(plRow).join('')}</div></div>` + rtNote)
     : list.length && isPost ? sec('', '', (sc ? scoreline : '') + `<div class="label" style="margin:${sc ? 12 : 0}px 0 8px">Played · ${list.length}</div><div class="gd-team gd-one">${byRt(list).map(plRow).join('')}</div>` + rtNote)
     : list.length ? sec(`In · ${list.length} of ${spots}`, ph === 'pre' ? [left > 0 ? `${left} spot${left === 1 ? '' : 's'} left` : '', 'teams to follow'].filter(Boolean).join(' · ') : '', `<div class="gd-chips">${list.map(n => pChip(n)).join('')}</div>`)
@@ -5030,8 +5055,8 @@ function paintGame(el, view, open, toggleFn) {
   const standbySec = sbList.length ? sec('Standby', sbi >= 0 ? `you're ${['1st', '2nd', '3rd'][sbi] || (sbi + 1) + 'th'} in line` : 'in order', `<div class="gd-chips">${sbList.map((n, i) => pChip(n, `<i>${i + 1}</i>`)).join('')}</div>`) : '';
   const storySec = (ph === 'pre' || ph === 'live') && squad.length ? (() => { const st = storylines(squad, g); return st ? sec('', '', `<div class="gd-story">${st}</div>`) : ''; })() : '';
   const r = g.ratings || {}, board = Object.keys(r).filter(k => r[k].n >= 2).sort((a, b) => r[b].avg - r[a].avg || r[b].n - r[a].n).slice(0, 5);
-  const motm = g.motm || [], isMotm = k => motm.includes(k);
-  const motmSec = isPost && motm.length ? sec('', '', `<div class="gd-motm">${motm.map(k => { const p = ALL_PLAYERS.find(x => x.name === k); return `${p ? photo(p, 'avatar') : ''}<span><span class="label">${ph === 'final' || g.motmPicked ? 'Man of the match' : 'Man of the match so far'}</span><b>${esc(k)}</b></span>`; }).join('')}<i>★</i></div>`) : '';
+  const motm = ph === 'final' ? (g.motm || []) : [], isMotm = k => motm.includes(k);   // man of the match only once voting has closed, the next morning
+  const motmSec = motm.length ? sec('', '', `<div class="gd-motm">${motm.map(k => { const p = ALL_PLAYERS.find(x => x.name === k); return `${p ? photo(p, 'avatar') : ''}<span><span class="label">Man of the match</span><b>${esc(k)}</b></span>`; }).join('')}<i>★</i></div>`) : '';
   const nRated = Object.keys((myLast && myLast.ratings) || {}).length;
   const actionSec = checkBtn ? `<div class="gd-sec gd-actions"><span class="n">${nRated ? `You rated ${nRated} player${nRated === 1 ? '' : 's'}. You can change it until ${closeLbl(g)}.` : `Rate how everyone played${today ? ' tonight' : ''}, and pick your man of the match.`}</span>${checkBtn}</div>` : '';
   const boardSec = '';   // ratings now sit beside every player in the lineup
@@ -5337,20 +5362,21 @@ async function fxSetFormat(date, btn) {
   if (res.ok) { if (RATINGS && res.fixtures) RATINGS.fixtures = res.fixtures; renderFixtures(); const s2 = document.getElementById('fx-fmt-st-' + date); if (s2) s2.textContent = 'Saved'; RATINGS_AT = 0; fetchResults().then(renderGameday); }
   else if (st) st.textContent = res.error || 'Could not save';
 }
-/* Admin: put in the score from the game screen once it has kicked off (Black–White; 2-team games). */
+/* Admin: put in the score from the game screen once it has kicked off (Black–White, or Red, Black and White on 3-team nights). */
 function scoreAdminHtml(g, ph) {
-  if (!(VOTER && VOTER.isAdmin) || !g || ph === 'pre' || teamsIn(g.teams).length > 2 || (g.red || []).length) return '';
-  const sc = g.score || (g.b != null && g.w != null ? { black: g.b, white: g.w } : null), d = g.date;
+  if (!(VOTER && VOTER.isAdmin) || !g || ph === 'pre') return '';
+  const sc = scoreOf(g), d = g.date;
+  if (isThree(g)) return `<div class="gd-sec fx-gate-row gd-score-adm"><span class="label">Score</span><span class="gd-sc-in gd-sc3">${SC3.map(k => `<label><i class="gd-shirt${TEAM_SHIRT[k]}"></i><input class="pf-in fx-gate-in" id="sc-${k[0]}-${d}" type="number" inputmode="numeric" min="0" max="99" value="${sc && sc[k] != null ? sc[k] : ''}" aria-label="${TEAM_NAME[k]}" placeholder="${TEAM_NAME[k][0]}"></label>`).join('')}</span><button class="btn" onclick="saveScore('${d}', this)">Save</button><small id="sc-st-${d}"></small></div>`;
   return `<div class="gd-sec fx-gate-row gd-score-adm"><span class="label">Score</span><span class="gd-sc-in"><i class="gd-shirt"></i><input class="pf-in fx-gate-in" id="sc-b-${d}" type="number" inputmode="numeric" min="0" max="99" value="${sc ? sc.black : ''}" aria-label="Black"><b>–</b><input class="pf-in fx-gate-in" id="sc-w-${d}" type="number" inputmode="numeric" min="0" max="99" value="${sc ? sc.white : ''}" aria-label="White"><i class="gd-shirt w"></i></span><button class="btn" onclick="saveScore('${d}', this)">Save</button><small id="sc-st-${d}"></small></div>`;
 }
 async function saveScore(date, btn) {
-  const box = btn.closest('.gd-score-adm'), b = box.querySelector('[aria-label="Black"]'), w = box.querySelector('[aria-label="White"]'), st = box.querySelector('small');   // the same game can show in two places
+  const box = btn.closest('.gd-score-adm'), b = box.querySelector('[aria-label="Black"]'), w = box.querySelector('[aria-label="White"]'), r = box.querySelector('[aria-label="Red"]'), st = box.querySelector('small');   // the same game can show in two places
   btn.disabled = true; btn.textContent = '…';
-  let res; try { res = await api(null, { action: 'setScore', t: TOKEN, date, black: b.value, white: w.value }); } catch (e) { res = { ok: false, error: e.message }; }
+  let res; try { res = await api(null, Object.assign({ action: 'setScore', t: TOKEN, date, black: b.value, white: w.value }, r ? { red: r.value, three: true } : {})); } catch (e) { res = { ok: false, error: e.message }; }
   btn.disabled = false; btn.textContent = 'Save';
   if (!res.ok) { if (st) st.textContent = res.error || 'Could not save'; return; }
   [RATINGS && RATINGS.last, RATINGS && RATINGS.game].forEach(x => { if (x && x.date === date) x.score = res.score; });
-  ((RATINGS && RATINGS.games) || []).forEach(x => { if (x.date === date) { x.b = res.score ? res.score.black : null; x.w = res.score ? res.score.white : null; } });
+  ((RATINGS && RATINGS.games) || []).forEach(x => { if (x.date === date) { x.b = res.score ? res.score.black : null; x.w = res.score ? res.score.white : null; x.r = res.score && res.score.red != null ? res.score.red : null; } });
   try { renderGameday(); renderMatches(); } catch (_) {} document.querySelectorAll('.gd-score-adm small[id="sc-st-' + date + '"]').forEach(x => x.textContent = res.score ? 'Saved' : 'Cleared');
   RATINGS_AT = 0; fetchResults().then(() => { try { renderGameday(); renderMatches(); } catch (_) {} });
 }
@@ -5375,7 +5401,7 @@ function mtToggle(date) { MT_OPEN[date] = !MT_OPEN[date]; renderMatches(); }
 /* Last game's ratings stay hidden until 11am the next morning; a player who played and rated (and the admin, and the Manager once he's rated) gets them live from me_. */
 const lastMine = g => VOTER && VOTER.ok && VOTER.last && g && VOTER.last.date === g.date ? VOTER.last : null;
 function withLive(g) { const L = lastMine(g), lv = L && L.live; if (!lv) return g;
-  return Object.assign({}, g, { ratings: Object.keys(g.ratings || {}).length ? g.ratings : (lv.ratings || {}), motm: (g.motm || []).length ? g.motm : (lv.motm || []) }); }
+  return Object.assign({}, g, { ratings: Object.keys(g.ratings || {}).length ? g.ratings : (lv.ratings || {}) }); }   // man of the match waits for the morning, even for those who rated
 const playedLast = g => { const L = lastMine(g); return !L || L.played !== false || isMgr(VOTER.name); };
 function rtHiddenNote(g) {
   const L = lastMine(g), n = g.raters || 0, cnt = n ? ` · ${n} rated so far` : '';
@@ -5384,38 +5410,38 @@ function rtHiddenNote(g) {
 }
 function matchCardHtml(g, open, toggle) {
   g = withLive(g);
-  const sc = g.b != null && g.w != null ? { black: g.b, white: g.w } : null, motm = g.motm || [], r = g.ratings || {};
+  const sc = scoreOf(g), closed = Date.now() >= closeAt(g), motm = closed ? (g.motm || []) : [], r = g.ratings || {}, minR = minRaters(g);   // man of the match shows the next morning
   const won = side => !sc || sc.black === sc.white ? '' : (sc[side] > sc[side === 'black' ? 'white' : 'black'] ? ' won' : ' lost');
-  const three = (g.red || []).length > 0, res = three ? '3 teams' : !sc ? 'No score' : sc.black === sc.white ? 'Draw' : `${sc.black > sc.white ? 'Black' : 'White'} won`;
+  const three = isThree(g), res = three ? (sc && sc.red != null ? resultTxt(sc).replace(/ [\d–]+$/, '') : '3 teams') : !sc ? 'No score' : sc.black === sc.white ? 'Draw' : `${sc.black > sc.white ? 'Black' : 'White'} won`;
   const hasTeams = (g.black || []).length || (g.white || []).length, played = hasTeams ? g.black.length + g.white.length + (g.red || []).length : (g.list || []).length;
-  const me = VOTER && VOTER.ok ? VOTER.name : '', mySide = three ? '' : me && (g.black || []).includes(me) ? 'black' : me && (g.white || []).includes(me) ? 'white' : '', hasRt = (g.raters || 0) >= 3 && Object.keys(r).length > 0, rt = n => hasRt && r[n] && r[n].n >= 2 ? r[n].avg : null;
+  const me = VOTER && VOTER.ok ? VOTER.name : '', mySide = three ? '' : me && (g.black || []).includes(me) ? 'black' : me && (g.white || []).includes(me) ? 'white' : '', hasRt = (g.raters || 0) >= minR && Object.keys(r).length > 0, rt = n => hasRt && r[n] && r[n].n >= 2 ? r[n].avg : null;
   const best = Object.keys(r).filter(n => rt(n) != null).sort((x, y) => r[y].avg - r[x].avg)[0];
   const MG = g.mgr && g.mgr.ratings && Object.keys(g.mgr.ratings).length ? g.mgr : null;
   const pl = n => { const p = ALL_PLAYERS.find(x => x.name === n), v = rt(n), mv = MG ? MG.ratings[n] : null;
     return `<div class="mc-p${motm.includes(n) ? ' motm' : ''}${n === me ? ' me' : ''}${p ? ' tap' : ''}"${p ? ` onclick="openPlayerByName('${esc(n).replace(/'/g, "\\'")}')"` : ''}>${p ? photo(p, 'avatar') : '<span class="avatar ph"><span class="fb">+</span></span>'}<span class="mc-n">${esc(n)}${motm.includes(n) ? ' <i>★</i>' : ''}</span>${mv != null ? `<em class="mc-mgr${MG.star === n ? ' pick' : ''}" title="The Manager’s rating">${fmtMgr(mv)}</em>` : ''}${hasRt ? `<b class="num rt${n === best ? ' hi' : ''}${v == null ? ' none' : ''}">${v != null ? v.toFixed(1) : '–'}</b>` : ''}</div>`; };
   const byRt = arr => arr.slice().sort((x, y) => (rt(y) ?? -1) - (rt(x) ?? -1));
   const mp = motm.length ? ALL_PLAYERS.find(x => x.name === motm[0]) : null;
-  const pending = !motm.length && Date.now() < koOf(g) + 38 * 3600000;
+  const pending = !motm.length && !closed, fewVotes = !motm.length && closed && (g.raters || 0) < minR && koOf(g) > Date.parse('2026-12-01');
   const body = !open ? '' : `<div class="mc-body">${hasTeams
-      ? three ? `<div class="mc-teams mc-teams3">${TEAM_KEYS.filter(k => (g[k] || []).length).map(k => `<div><div class="label"><i class="gd-shirt${TEAM_SHIRT[k]}"></i>${TEAM_NAME[k]}</div>${byRt(g[k]).map(pl).join('')}</div>`).join('')}</div>` : `<div class="mc-teams"><div><div class="label"><i class="gd-shirt"></i>Black${sc ? ` · ${sc.black}` : ''}</div>${byRt(g.black).map(pl).join('')}</div><div><div class="label"><i class="gd-shirt w"></i>White${sc ? ` · ${sc.white}` : ''}</div>${byRt(g.white).map(pl).join('')}</div></div>`
+      ? three ? `<div class="mc-teams mc-teams3">${SC3.filter(k => (g[k] || []).length).map(k => `<div><div class="label"><i class="gd-shirt${TEAM_SHIRT[k]}"></i>${TEAM_NAME[k]}${sc && sc[k] != null ? ` · ${sc[k]}` : ''}</div>${byRt(g[k]).map(pl).join('')}</div>`).join('')}</div>` : `<div class="mc-teams"><div><div class="label"><i class="gd-shirt"></i>Black${sc ? ` · ${sc.black}` : ''}</div>${byRt(g.black).map(pl).join('')}</div><div><div class="label"><i class="gd-shirt w"></i>White${sc ? ` · ${sc.white}` : ''}</div>${byRt(g.white).map(pl).join('')}</div></div>`
       : `<div class="mc-teams one"><div>${byRt(g.list || []).map(pl).join('')}</div></div>`}
     ${MG ? `<div class="mc-mgrline"><span class="mgr-row-ph"><img src="${esc(mgrPhoto())}" alt="" loading="lazy" onerror="this.remove()"><span>SD</span></span><span>In gold: the Manager’s ratings${MG.star ? ` · his pick of the night: <b>${esc(MG.star)}</b>` : ''}</span></div>` : ''}
     ${scoreAdminHtml(g, 'final')}
-    <div class="mc-foot">${hasRt ? `Match ratings out of 10 · ${g.raters} rated · tap a player for their card` : (g.raters || 0) >= 3 && Date.now() < closeAt(g) ? rtHiddenNote(g) : `Match ratings show once three players have rated${g.raters ? ` · ${g.raters} so far` : ''}.`}</div></div>`;
+    <div class="mc-foot">${hasRt ? `Match ratings out of 10 · ${g.raters} rated · tap a player for their card` : (g.raters || 0) >= minR && Date.now() < closeAt(g) ? rtHiddenNote(g) : `Match ratings show once ${numWord(minR)} players have rated${g.raters ? ` · ${g.raters} so far` : ''}.`}</div></div>`;
   return `<article class="mc${open ? ' open' : ''}" id="mc-${g.date}">
     <button class="mc-head" onclick="${toggle}">
       <span class="mc-when"><b>${esc(dayOf(g))}</b><small>${fmtKo(g)} · ${three ? `3 teams of ${g.size || 6}` : `${g.size || 6}-a-side`}${played ? ` · ${played} played` : ''}</small></span>
       ${sc && mySide ? `<span class="mc-res you${won(mySide) || ' drew'}">You ${won(mySide) === ' won' ? 'won' : won(mySide) === ' lost' ? 'lost' : 'drew'}</span>` : `<span class="mc-res none">${res}</span>`}</button>
-    ${three ? `<div class="mc-score mc-3">${TEAM_KEYS.filter(k => (g[k] || []).length).map(k => `<span class="side${me && (g[k] || []).includes(me) ? ' mine' : ''}"><i class="gd-shirt${TEAM_SHIRT[k]}"></i>${TEAM_NAME[k]}</span>`).join('')}</div>` : `<div class="mc-score"><span class="side${won('black')}${mySide === 'black' ? ' mine' : ''}"><i class="gd-shirt"></i>Black</span><span class="mid num">${sc ? `<b class="${won('black').trim()}">${sc.black}</b><i>–</i><b class="${won('white').trim()}">${sc.white}</b>` : '–'}</span><span class="side w${won('white')}${mySide === 'white' ? ' mine' : ''}">White<i class="gd-shirt w"></i></span></div>`}
+    ${three ? `<div class="mc-sc3">${score3Html(sc && sc.red != null ? sc : null, SC3.find(k => me && (g[k] || []).includes(me)) || '')}</div>` : `<div class="mc-score"><span class="side${won('black')}${mySide === 'black' ? ' mine' : ''}"><i class="gd-shirt"></i>Black</span><span class="mid num">${sc ? `<b class="${won('black').trim()}">${sc.black}</b><i>–</i><b class="${won('white').trim()}">${sc.white}</b>` : '–'}</span><span class="side w${won('white')}${mySide === 'white' ? ' mine' : ''}">White<i class="gd-shirt w"></i></span></div>`}
     <div class="mc-ft">${motm.length ? `<div class="mc-mm">${mp ? photo(mp, 'avatar') : '<span class="gd-last-star">★</span>'}<span><small>Man of the match</small><b>${esc(motm.join(', '))}</b></span></div>`
-      : `<div class="mc-mm none">${pending ? 'Man of the match is decided the morning after.' : 'No man of the match.'}</div>`}
+      : `<div class="mc-mm none">${pending ? 'Man of the match is decided the morning after.' : fewVotes ? 'No man of the match · not enough votes.' : 'No man of the match.'}</div>`}
     ${played ? `<button class="mc-more" onclick="${toggle}">${open ? 'Hide' : hasTeams ? 'Teams' : 'Who played'} <i class="fx-chev"></i></button>` : ''}</div>
     ${body}
   </article>`;
 }
 /* ── This week (History → This week, teased at the bottom of Home): Team of the Week and In form, from match ratings.
    New features for keen users go here as more History sections, so Home and the core tabs stay as people know them. ── */
-const rtOk = (g, n) => g && g.ratings && g.ratings[n] && g.ratings[n].n >= 2 && (g.raters || 0) >= 3;
+const rtOk = (g, n) => g && g.ratings && g.ratings[n] && g.ratings[n].n >= 2 && (g.raters || 0) >= minRaters(g);
 /* The in-form team: everyone's average match rating over the last 4 games (played in at least 2 of them, rated by 2+ each
    time). The best six go on the pitch by position; the captain is the one with the best average match rating. */
 const IF_GAMES = 4;
@@ -5457,7 +5483,7 @@ const ST_MIN = 3;
 let ST_BOARD = 'win', ST_ALL = false, ST_HTML = {};
 function statsData() {
   const games = ((RATINGS && RATINGS.ok && RATINGS.games) || []).filter(g => koOf(g) <= Date.now() && g.b !== '' && g.b != null && g.w !== '' && g.w != null && !isNaN(+g.b) && !isNaN(+g.w)
-    && (g.black || []).length && (g.white || []).length).sort((a, b) => a.date.localeCompare(b.date));
+    && (g.black || []).length && (g.white || []).length && g.r == null && !(g.red || []).length).sort((a, b) => a.date.localeCompare(b.date));   // Black v White nights only
   if (!games.length) return null;
   const known = n => ALL_PLAYERS.some(p => p.name === n), P = {}, pairs = {}, sh = { b: 0, w: 0, d: 0 };
   let goals = 0, big = null, high = null, tight = null;

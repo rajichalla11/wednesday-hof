@@ -631,7 +631,7 @@ function admin_(token) {
   const matchNamed = ss_().getSheetByName('MatchVotes') ? tab_('MatchVotes').filter(function (r) { return r[6]; }).map(function (r) { return { date: String(r[0]).slice(0, 10), voter: String(r[6]), target: String(r[2]), rating: Number(r[3]), motm: !!Number(r[4]) }; }) : [];
   const now = Date.now(), motmGames = ss_().getSheetByName('Games') ? tab_('Games').map(function (r) { return String(r[0]).slice(0, 10); }).filter(function (d) { return /^\d{4}-\d{2}-\d{2}$/.test(d) && kickoff_({ date: d, time: '00:00' }).getTime() <= now; })
     .sort().reverse().slice(0, 6).map(function (d) { const r = tab_('Games').filter(function (x) { return String(x[0]).slice(0, 10) === d; })[0], split = function (v) { return String(v || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); };
-      return { date: d, players: split(r[1]).concat(split(r[2]), split(r[13]), split(r[6])), score: r[3] === '' || r[4] === '' ? null : { black: Number(r[3]), white: Number(r[4]) }, votes: motmVotes_(d), auto: motmAuto_(d), override: motmOverride_(d) }; }) : [];
+      return { date: d, players: split(r[1]).concat(split(r[2]), split(r[13]), split(r[6])), score: rowScore_(r), votes: motmVotes_(d), auto: motmAuto_(d), override: motmOverride_(d) }; }) : [];
   return { ok: true, window: win, selfRatings: selfRatings, seeds: seeds_(), traits: TRAITS, pending: pending, activity: activity_(), claims: claims, agg: agg, named: named, anon: anon, matchNamed: matchNamed, motmGames: motmGames, topups: topupsAll_(), rises: (function () { const h = cache_().get('card_rises'); return h ? JSON.parse(h) : { pending: true }; })(),
     pushPeople: pushRows_().reduce(function (o, r) { const n = String(r[1]); o[n] = (o[n] || 0) + 1; return o; }, {}) };
 }
@@ -790,7 +790,7 @@ const TZ = 'Africa/Nairobi';
 function gameInfo_() {
   const s = settings_(); let raw = null, score = null;
   try { raw = s.game_teams ? JSON.parse(s.game_teams) : null; } catch (_) {}
-  const m = String(s.game_score || '').match(/^(\d+)-(\d+)$/); if (m) score = { black: Number(m[1]), white: Number(m[2]) };
+  const m = String(s.game_score || '').match(/^(\d+)-(\d+)(?:-(\d+))?$/); if (m) { score = { black: Number(m[1]), white: Number(m[2]) }; if (m[3] !== undefined) score.red = Number(m[3]); }
   const teams = raw && ((raw.black || []).length || (raw.white || []).length) ? { black: raw.black || [], white: raw.white || [], red: raw.red || [] } : null;
   return { date: String(s.game_date || '').trim().slice(0, 10), time: String(s.game_time || '21:00').trim().slice(0, 5) || '21:00', gate: String(s.gate_code || '').trim(), teams: teams, score: score,
            list: (raw && raw.list) || [], standby: (raw && raw.standby) || [], size: Number(s.game_size) || 6 };
@@ -806,6 +806,16 @@ function saveGameRow_(date, teams, score, time, list, size) {
   for (let i = 1; i < data.length; i++) if (String(data[i][0]).slice(0, 10) === date) { sh.getRange(i + 1, 1, 1, 8).setValues([row]); bust_('Games'); return; }
   sh.appendRow(row); bust_('Games');
 }
+/** Score from a Games row: black and white goals (columns 4-5), plus red goals (column 15) on three-team nights. */
+function rowScore_(r) { if (r[3] === '' || r[4] === '') return null; const s = { black: Number(r[3]), white: Number(r[4]) }; if (r[14] !== '' && r[14] != null) s.red = Number(r[14]); return s; }
+/* How many people must rate a night before its ratings and man of the match show: 3, or 6 on a big night (3 teams, or 20+ players). */
+let BIG_MEMO_ = null;
+function minRaters_(date) {
+  if (!BIG_MEMO_) { BIG_MEMO_ = {}; const fm = gameFmt_(); if (ss_().getSheetByName('Games')) tab_('Games').forEach(function (r) { const d = String(r[0]).slice(0, 10);
+    const n = [r[1], r[2], r[13], r[6]].reduce(function (t, v) { return t + String(v || '').split(',').filter(function (x) { return x.trim(); }).length; }, 0);
+    BIG_MEMO_[d] = (fm[d] && fm[d].nteams >= 3) || n >= 20; }); }
+  return BIG_MEMO_[date] ? 6 : 3;
+}
 /** Every game in the Games tab: teams or list, score, format, and the man of the match once voting has closed (or Raji picked one). */
 function gamesPublic_() {
   if (!ss_().getSheetByName('Games')) return [];
@@ -815,8 +825,8 @@ function gamesPublic_() {
   const mg = mgrByDate_(), fx = matchFixes_();
   const avgs = function (d) { const out = {}, g = sums[d] || {}; Object.keys(g).forEach(function (k) { if (g[k].n >= 2) out[k] = { avg: Math.round(10 * g[k].s / g[k].n) / 10, n: g[k].n }; }); return out; };   // the form guide: each player's average from that night (2+ votes)
   return tab_('Games').map(function (r) { const split = function (v) { return String(v || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); };
-    const d = String(r[0]).slice(0, 10), settled = now >= closes_(d) || !!motmOverride_(d);
-    return { date: d, black: split(r[1]), white: split(r[2]), red: split(r[13]), b: r[3] === '' ? null : Number(r[3]), w: r[4] === '' ? null : Number(r[4]),
+    const d = String(r[0]).slice(0, 10), settled = now >= closes_(d);   // man of the match shows the next morning, once voting has closed
+    return { date: d, black: split(r[1]), white: split(r[2]), red: split(r[13]), b: r[3] === '' ? null : Number(r[3]), w: r[4] === '' ? null : Number(r[4]), r: r[3] === '' || r[14] === '' || r[14] == null ? null : Number(r[14]), nt: Math.max(2, Number(r[9]) || 2), minR: minRaters_(d),
              time: String(r[5] || '21:00').slice(0, 5) || '21:00', list: split(r[6]), size: Number(r[7]) || 6, motm: settled ? motmFor_(d) : [], raters: Object.keys(raters[d] || {}).length, ratings: now >= closes_(d) ? applyFix_(avgs(d), d, fx) : {}, mgr: settled && mg[d] ? mg[d] : undefined }; })   // a game's ratings go public at 11am the next morning; players who rated see them live through me_
     .filter(function (g) { return /^\d{4}-\d{2}-\d{2}$/.test(g.date); });
 }
@@ -846,7 +856,7 @@ function allGames_() {
     const d = String(r[0]).slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || d === cur.date) return;
     const split = function (v) { return String(v || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); };
     const b = split(r[1]), w = split(r[2]), rd = split(r[13]);
-    out.push({ date: d, time: String(r[5] || '21:00').slice(0, 5) || '21:00', gate: '', teams: b.length || w.length ? { black: b, white: w, red: rd } : null, score: r[3] === '' || r[4] === '' ? null : { black: Number(r[3]), white: Number(r[4]) }, list: split(r[6]), standby: [], size: Number(r[7]) || 6 });
+    out.push({ date: d, time: String(r[5] || '21:00').slice(0, 5) || '21:00', gate: '', teams: b.length || w.length ? { black: b, white: w, red: rd } : null, score: rowScore_(r), list: split(r[6]), standby: [], size: Number(r[7]) || 6 });
   });
   const su = signupsByDate_(), fm = gameFmt_();
   out.forEach(function (g) { const f = fm[g.date] || {}; g.nteams = f.nteams || 2; g.hours = f.hours || 1; g.reconfirm = !!f.reconfirm; g.fee = f.fee || SHEET_FEE; });
@@ -1732,19 +1742,20 @@ function editGame_(body) {
   const date = /^\d{4}-\d{2}-\d{2}$/.test(String(body.date || '')) ? String(body.date) : ''; if (!date) return { ok: false, error: 'Which game?' };
   const time = /^\d{1,2}:\d{2}$/.test(String(body.time || '')) ? ('0' + body.time).slice(-5) : '21:00', size = Math.max(4, Math.min(11, parseInt(body.size, 10) || 6));
   const teams = { black: cleanTeam_((body.teams || {}).black), white: cleanTeam_((body.teams || {}).white), red: cleanTeam_((body.teams || {}).red) }, list = cleanTeam_(body.list);
-  const b = parseInt(body.scoreBlack, 10), w = parseInt(body.scoreWhite, 10), score = !isNaN(b) && !isNaN(w) ? { black: b, white: w } : null;
+  const b = parseInt(body.scoreBlack, 10), w = parseInt(body.scoreWhite, 10), rd = parseInt(body.scoreRed, 10), score = !isNaN(b) && !isNaN(w) ? { black: b, white: w } : null; if (score && !isNaN(rd)) score.red = rd;
   const sh = sheet_('Games'); if (sh.getLastRow() === 0) sh.appendRow(['date', 'black', 'white', 'black_goals', 'white_goals', 'time', 'list', 'size', 'motm']);
   const row = [teams.black.join(', '), teams.white.join(', '), score ? score.black : '', score ? score.white : '', "'" + time, list.join(', '), size];
   const data = sh.getDataRange().getValues(); let at = -1;
   for (let i = 1; i < data.length; i++) if (String(data[i][0]).slice(0, 10) === date) { at = i + 1; break; }
   if (at < 0) { sh.appendRow(["'" + date].concat(row)); at = sh.getLastRow(); } else sh.getRange(at, 2, 1, row.length).setValues([row]);
   if (teams.red.length || sh.getRange(at, 14).getValue()) { if (!sh.getRange(1, 14).getValue()) sh.getRange(1, 14).setValue('red'); sh.getRange(at, 14).setValue(teams.red.join(', ')); }
+  if ((score && score.red != null) || sh.getRange(at, 15).getValue() !== '') { if (!sh.getRange(1, 15).getValue()) sh.getRange(1, 15).setValue('red_goals'); sh.getRange(at, 15).setValue(score && score.red != null ? score.red : ''); }
   bust_('Games');
   const cur = gameInfo_();
   if (cur.date === date) {   // keep the game-day settings in step when it's the game being set up
     setSetting_('game_time', "'" + time); setSetting_('game_size', size);
     setSetting_('game_teams', teams.black.length || teams.white.length || list.length ? JSON.stringify({ black: teams.black, white: teams.white, red: teams.red, list: list, standby: cur.standby || [] }) : '');
-    setSetting_('game_score', score ? "'" + score.black + '-' + score.white : '');
+    setSetting_('game_score', score ? "'" + score.black + '-' + score.white + (score.red != null ? '-' + score.red : '') : '');
   }
   syncSheetSafe_(date);
   return { ok: true, games: gamesPublic_() };
@@ -1813,8 +1824,9 @@ function setMotm_(body) {
 }
 /** By the vote: most stars; a tie goes to the better match rating; still tied, they share it. */
 function motmAuto_(date) {
-  const by = {};
-  tab_('MatchVotes').forEach(function (r) { if (String(r[0]).slice(0, 10) !== date) return; const k = String(r[2]); by[k] = by[k] || { sum: 0, n: 0, stars: 0 }; by[k].sum += Number(r[3]); by[k].n++; by[k].stars += Number(r[4]) ? 1 : 0; });
+  const by = {}, ballots = {};
+  tab_('MatchVotes').forEach(function (r) { if (String(r[0]).slice(0, 10) !== date) return; ballots[r[1]] = 1; const k = String(r[2]); by[k] = by[k] || { sum: 0, n: 0, stars: 0 }; by[k].sum += Number(r[3]); by[k].n++; by[k].stars += Number(r[4]) ? 1 : 0; });
+  if (Object.keys(ballots).length < minRaters_(date)) return [];   // too few people voted: no man of the match
   const ks = Object.keys(by).filter(function (k) { return by[k].stars > 0; }); if (!ks.length) return [];
   const top = Math.max.apply(null, ks.map(function (k) { return by[k].stars; })), tied = ks.filter(function (k) { return by[k].stars === top; });
   const avg = function (k) { return Math.round(10 * by[k].sum / by[k].n) / 10; }, best = Math.max.apply(null, tied.map(avg));
@@ -1835,20 +1847,23 @@ function setGate_(body) {
 function setScore_(body) {
   const me = voterName_(body.t); if (!me || !isAdmin_(me)) return { ok: false, error: 'Admin only.' };
   const date = /^\d{4}-\d{2}-\d{2}$/.test(String(body.date || '')) ? String(body.date) : ''; if (!date) return { ok: false, error: 'Which game?' };
-  const clear = String(body.black === undefined ? '' : body.black).trim() === '' && String(body.white === undefined ? '' : body.white).trim() === '';
-  const b = parseInt(body.black, 10), w = parseInt(body.white, 10);
-  if (!clear && (isNaN(b) || isNaN(w) || b < 0 || w < 0 || b > 99 || w > 99)) return { ok: false, error: 'Both scores, please.' };
+  const blank = function (v) { return String(v === undefined || v === null ? '' : v).trim() === ''; };
+  const three = !blank(body.red) || !!body.three, clear = blank(body.black) && blank(body.white) && blank(body.red);
+  const b = parseInt(body.black, 10), w = parseInt(body.white, 10), rd = parseInt(body.red, 10), bad = function (x) { return isNaN(x) || x < 0 || x > 99; };
+  if (!clear && (bad(b) || bad(w) || (three && bad(rd)))) return { ok: false, error: three ? 'All three scores, please.' : 'Both scores, please.' };
   const g = allGames_().filter(function (x) { return x.date === date; })[0]; if (!g) return { ok: false, error: 'No game on that day.' };
+  const score = clear ? null : three ? { black: b, white: w, red: rd } : { black: b, white: w };
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
     const sh = sheet_('Games'), data = sh.getDataRange().getValues(); let at = -1;
     for (let i = 1; i < data.length; i++) if (String(data[i][0]).slice(0, 10) === date) { at = i + 1; break; }
-    if (at < 0) { const T = g.teams || { black: [], white: [] }; saveGameRow_(date, T, clear ? null : { black: b, white: w }, g.time, g.list || [], g.size); }
+    if (at < 0) { const T = g.teams || { black: [], white: [] }; saveGameRow_(date, T, score, g.time, g.list || [], g.size); bust_('Games'); const d2 = sh.getDataRange().getValues(); for (let i = 1; i < d2.length; i++) if (String(d2[i][0]).slice(0, 10) === date) { at = i + 1; break; } }
     else sh.getRange(at, 4, 1, 2).setValues([[clear ? '' : b, clear ? '' : w]]);
-    if (gameInfo_().date === date) setSetting_('game_score', clear ? '' : "'" + b + '-' + w);
+    if (at > 0 && (three || sh.getRange(at, 15).getValue() !== '')) { if (!sh.getRange(1, 15).getValue()) sh.getRange(1, 15).setValue('red_goals'); sh.getRange(at, 15).setValue(score && three ? rd : ''); }
+    if (gameInfo_().date === date) setSetting_('game_score', clear ? '' : "'" + b + '-' + w + (three ? '-' + rd : ''));
   } finally { lock.releaseLock(); }
   bust_('Games'); cache_().remove('results'); cache_().remove('results_stale');
-  return { ok: true, score: clear ? null : { black: b, white: w } };
+  return { ok: true, score: score };
 }
 function setSetting_(key, value) {
   const sh = sheet_('Settings'), data = sh.getDataRange().getValues();
@@ -1868,7 +1883,7 @@ function setGame_(body) {
   const any = teams.black.length || teams.white.length || list.length || standby.length;
   setSetting_('game_teams', any ? JSON.stringify({ black: teams.black, white: teams.white, list: list, standby: standby }) : '');
   setSetting_('game_size', size);
-  const b = parseInt(body.scoreBlack, 10), w = parseInt(body.scoreWhite, 10), score = !isNaN(b) && !isNaN(w) ? { black: b, white: w } : null;
+  const b = parseInt(body.scoreBlack, 10), w = parseInt(body.scoreWhite, 10), rd = parseInt(body.scoreRed, 10), score = !isNaN(b) && !isNaN(w) ? { black: b, white: w } : null; if (score && !isNaN(rd)) score.red = rd;
   setSetting_('game_score', score ? "'" + b + '-' + w : '');
   if (date && (teams.black.length || teams.white.length || list.length)) saveGameRow_(date, teams, score, time, list, size);
   return { ok: true, game: gameInfo_() };
@@ -1932,7 +1947,7 @@ function liveFor_(g, name, token) {
   if (!g || Date.now() >= closes_(g.date)) return null;
   const rated = Object.keys(myMatch_(g.date, token).ratings).length > 0, mgr = isManager_(name) && !!mgrMine_()[g.date];
   if (!(isAdmin_(name) || rated || mgr)) return null;
-  const gp = gamePublic_(g, true); return { ratings: gp.ratings, motm: gp.motm };
+  const gp = gamePublic_(g, true); return { ratings: gp.ratings, motm: [] };   // man of the match waits for the morning, for everyone
 }
 function matchRate_(body) {
   const name = voterName_(body.t);
@@ -1985,7 +2000,7 @@ function gamePublic_(g, full) {
   const closes = closes_(g.date), final = Date.now() >= closes;
   const see = final || !!full;   // until 11am the next morning, only players who rated (and the admin) see the ratings, through me_
   return { date: g.date, time: g.time, squad: Object.keys(sq).map(function (k) { return sq[k]; }), teams: g.teams, score: g.score, ratings: see ? ratings : {}, raters: Object.keys(raters).length, hasGate: !!gateFor_(g.date),
-           closes: new Date(closes).toISOString(), final: final, motm: see || motmOverride_(g.date) ? motmFor_(g.date) : [], motmPicked: !!motmOverride_(g.date), list: g.list || [], standby: g.standby || [], size: g.size || 6, nteams: g.nteams || 2, hours: g.hours || 1 };
+           closes: new Date(closes).toISOString(), final: final, motm: final ? motmFor_(g.date) : [], minR: minRaters_(g.date), motmPicked: !!motmOverride_(g.date), list: g.list || [], standby: g.standby || [], size: g.size || 6, nteams: g.nteams || 2, hours: g.hours || 1 };
 }
 /** Man of the match winners across every game: most MOTM votes on the night (at least 2), ties share it. */
 function motmTally_() {
