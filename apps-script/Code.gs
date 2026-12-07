@@ -1946,10 +1946,26 @@ function matchAgg_() {
    the best if he isn't already). Raji's fixes still win. */
 const STAR_K = 1.2, SOFT_AT = 8.5, RATING_MAX = 9.6;
 const softCap_ = function (x) { return x <= SOFT_AT ? x : Math.min(RATING_MAX, SOFT_AT + (x - SOFT_AT) / 2); };
+/* A small lift for the result: the winners +0.2; on three-team nights 1st +0.2 and 2nd +0.1. Draws and losers get nothing.
+   resultBonus_(date): name (lower case) → bonus, from the Games tab teams and score. */
+const WIN_BONUS = 0.2, SECOND_BONUS = 0.1;
+let RESULT_MEMO_ = null;
+function resultBonus_(date) {
+  if (!RESULT_MEMO_) { RESULT_MEMO_ = {}; if (ss_().getSheetByName('Games')) tab_('Games').forEach(function (r) {
+    const d = String(r[0]).slice(0, 10), sc = rowScore_(r); if (!sc) return;
+    const split = function (v) { return String(v || '').split(',').map(function (x) { return x.trim().toLowerCase(); }).filter(Boolean); };
+    const T = { black: split(r[1]), white: split(r[2]), red: split(r[13]) }, ks = (sc.red != null ? ['red', 'black', 'white'] : ['black', 'white']).filter(function (k) { return T[k].length; });
+    const sorted = ks.slice().sort(function (a, b) { return sc[b] - sc[a]; }), out = {};
+    if (sorted.length < 2 || sc[sorted[0]] === sc[sorted[1]]) { RESULT_MEMO_[d] = out; return; }   // level at the top: no bonus
+    T[sorted[0]].forEach(function (n) { out[n] = WIN_BONUS; });
+    if (sorted.length === 3 && sc[sorted[1]] > sc[sorted[2]]) T[sorted[1]].forEach(function (n) { out[n] = SECOND_BONUS; });
+    RESULT_MEMO_[d] = out; }); }
+  return RESULT_MEMO_[date] || {};
+}
 function starBoost_(ratings, date, raters) {
-  const R = Math.max(1, raters || 1);
+  const R = Math.max(1, raters || 1), won = resultBonus_(date);
   Object.keys(ratings).forEach(function (k) { const r = ratings[k], st = r.motm || 0; r.raw = Math.round(10 * (r.raw != null ? r.raw : r.avg)) / 10;
-    r.avg = Math.round(10 * softCap_(r.avg + (st ? STAR_K * Math.sqrt(st / R) : 0))) / 10; });
+    r.avg = Math.round(10 * softCap_(r.avg + (st ? STAR_K * Math.sqrt(st / R) : 0) + (won[k.toLowerCase()] || 0))) / 10; });
   const m = motmFor_(date).filter(function (k) { return ratings[k]; }); if (!m.length) return ratings;
   const best = Math.max.apply(null, [0].concat(Object.keys(ratings).filter(function (k) { return m.indexOf(k) < 0 && ratings[k].n >= 2; }).map(function (k) { return ratings[k].avg; })));
   m.forEach(function (k) { if (ratings[k].avg <= best) ratings[k].avg = Math.min(RATING_MAX, Math.round(10 * best + 1) / 10); });
@@ -2069,7 +2085,7 @@ function tab_(name) {
   return rows;
 }
 function bust_(name) {
-  if (name === 'MatchVotes') MATCH_AGG_ = null;
+  if (name === 'MatchVotes') MATCH_AGG_ = null; if (name === 'Games') RESULT_MEMO_ = null;
   SpreadsheetApp.flush();   // Sheets batches writes until the script ends; without this, a request landing in between could re-cache the old rows for 5 minutes
   const c = cache_(), meta = c.get('rows|' + name);
   if (meta) { const keys = ['rows|' + name]; for (let i = 0; i < Number(meta); i++) keys.push('rows|' + name + '|' + i); c.removeAll(keys); }
