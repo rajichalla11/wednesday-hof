@@ -820,10 +820,9 @@ function minRaters_(date) {
 function gamesPublic_() {
   if (!ss_().getSheetByName('Games')) return [];
   const now = Date.now(), raters = {}, sums = {};
-  if (ss_().getSheetByName('MatchVotes')) tab_('MatchVotes').forEach(function (r) { const d = String(r[0]).slice(0, 10), k = String(r[2]); (raters[d] = raters[d] || {})[r[1]] = 1;
-    const g = (sums[d] = sums[d] || {}); g[k] = g[k] || { s: 0, n: 0, st: 0 }; g[k].s += Number(r[3]); g[k].n++; g[k].st += Number(r[4]) ? 1 : 0; });
+  const AG = matchAgg_(); Object.keys(AG).forEach(function (d) { raters[d] = AG[d].ballots; sums[d] = AG[d].by; });   // ratings evened out for generous / stingy raters
   const mg = mgrByDate_(), fx = matchFixes_();
-  const avgs = function (d) { const out = {}, g = sums[d] || {}; Object.keys(g).forEach(function (k) { if (g[k].n >= 2) out[k] = { avg: g[k].s / g[k].n, n: g[k].n, motm: g[k].st }; }); return starBoost_(out, d, Object.keys(raters[d] || {}).length); };   // the form guide: each player's average from that night (2+ votes)
+  const avgs = function (d) { const out = {}, g = sums[d] || {}; Object.keys(g).forEach(function (k) { if (g[k].n >= 2) out[k] = { avg: g[k].s / g[k].n, raw: g[k].rs / g[k].n, n: g[k].n, motm: g[k].st }; }); return starBoost_(out, d, Object.keys(raters[d] || {}).length); };   // the form guide: each player's average from that night (2+ votes)
   return tab_('Games').map(function (r) { const split = function (v) { return String(v || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); };
     const d = String(r[0]).slice(0, 10), settled = now >= closes_(d);   // man of the match shows the next morning, once voting has closed
     return { date: d, black: split(r[1]), white: split(r[2]), red: split(r[13]), b: r[3] === '' ? null : Number(r[3]), w: r[4] === '' ? null : Number(r[4]), r: r[3] === '' || r[14] === '' || r[14] == null ? null : Number(r[14]), nt: Math.max(2, Number(r[9]) || 2), minR: minRaters_(d),
@@ -1824,12 +1823,11 @@ function setMotm_(body) {
 }
 /** By the vote: most stars; a tie goes to the better match rating; still tied, they share it. */
 function motmAuto_(date) {
-  const by = {}, ballots = {};
-  tab_('MatchVotes').forEach(function (r) { if (String(r[0]).slice(0, 10) !== date) return; ballots[r[1]] = 1; const k = String(r[2]); by[k] = by[k] || { sum: 0, n: 0, stars: 0 }; by[k].sum += Number(r[3]); by[k].n++; by[k].stars += Number(r[4]) ? 1 : 0; });
-  if (Object.keys(ballots).length < minRaters_(date)) return [];   // too few people voted: no man of the match
-  const ks = Object.keys(by).filter(function (k) { return by[k].stars > 0; }); if (!ks.length) return [];
-  const top = Math.max.apply(null, ks.map(function (k) { return by[k].stars; })), tied = ks.filter(function (k) { return by[k].stars === top; });
-  const avg = function (k) { return Math.round(10 * by[k].sum / by[k].n) / 10; }, best = Math.max.apply(null, tied.map(avg));
+  const night = matchAgg_()[date]; if (!night) return [];
+  if (Object.keys(night.ballots).length < minRaters_(date)) return [];   // too few people voted: no man of the match
+  const by = night.by, ks = Object.keys(by).filter(function (k) { return by[k].st > 0; }); if (!ks.length) return [];
+  const top = Math.max.apply(null, ks.map(function (k) { return by[k].st; })), tied = ks.filter(function (k) { return by[k].st === top; });
+  const avg = function (k) { return Math.round(10 * by[k].s / by[k].n) / 10; }, best = Math.max.apply(null, tied.map(avg));   // level on stars: the better (evened-out) rating
   return tied.filter(function (k) { return avg(k) === best; });
 }
 /** Gate code for one game: per-date setting gate_<date>, else the game-day settings' code if it's that game. */
@@ -1918,6 +1916,30 @@ function matchFixes_() {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !n) return; out[d] = out[d] || {}; if (r[2] === '' || isNaN(v)) delete out[d][n]; else out[d][n] = v; });
   return out;
 }
+/* Generous and stingy raters are evened out before a night's ratings are averaged. For each ballot we take its mean and spread;
+   every rating is re-expressed against the night as a whole: night mean + (rating − ballot mean) × (night spread ÷ ballot spread).
+   A ballot's own mean and spread are trusted more the more players it rated (short ballots lean on the night's), and the spread
+   factor stays between 0.6 and 1.6, so one odd ballot can't swing anyone far. Results land between 1 and 10.
+   matchAgg_(): date → { ballots: {id: 1}, by: { name: { s (sum of evened ratings), rs (sum of raw), n, st (stars) } } }. */
+let MATCH_AGG_ = null;
+function matchAgg_() {
+  if (MATCH_AGG_) return MATCH_AGG_;
+  const D = {}, out = {};
+  if (ss_().getSheetByName('MatchVotes')) tab_('MatchVotes').forEach(function (r) { const d = String(r[0]).slice(0, 10); (D[d] = D[d] || []).push(r); });
+  const mean = function (a) { return a.reduce(function (x, y) { return x + y; }, 0) / a.length; }, sd = function (a) { const m = mean(a); return Math.sqrt(mean(a.map(function (x) { return (x - m) * (x - m); }))); };
+  Object.keys(D).forEach(function (d) {
+    const rs = D[d], B = {}; rs.forEach(function (r) { (B[r[1]] = B[r[1]] || []).push(Number(r[3])); });
+    const M = mean(rs.map(function (r) { return Number(r[3]); })), spreads = Object.keys(B).filter(function (b) { return B[b].length >= 3; }).map(function (b) { return sd(B[b]); });
+    const S = spreads.length ? mean(spreads) : 1, bias = {};
+    Object.keys(B).forEach(function (b) { const a = B[b], w = a.length / (a.length + 2), s1 = a.length >= 3 ? sd(a) : S;
+      bias[b] = { m: M + w * (mean(a) - M), k: Math.min(1.6, Math.max(0.6, S / (((s1 + S) / 2) || 1))) }; });
+    const by = {}, ballots = {};
+    rs.forEach(function (r) { ballots[r[1]] = 1; const b = bias[r[1]], v = Math.min(10, Math.max(1, M + (Number(r[3]) - b.m) * b.k)), k = String(r[2]);
+      const p = by[k] = by[k] || { s: 0, rs: 0, n: 0, st: 0 }; p.s += v; p.rs += Number(r[3]); p.n++; p.st += Number(r[4]) ? 1 : 0; });
+    out[d] = { ballots: ballots, by: by };
+  });
+  return (MATCH_AGG_ = out);
+}
 /* Man-of-the-match stars lift a player's match rating, by the share of that night's raters who starred him, with each extra star
    worth a little less: +1.2 × √(stars ÷ raters), so 1 star of 10 ≈ +0.4, 3 ≈ +0.7, 5 ≈ +0.85. Ratings stay realistic: anything over
    8.5 is pulled in by half and nothing goes above 9.6. Once voting has closed, the man of the match always finishes top (0.1 above
@@ -1926,7 +1948,7 @@ const STAR_K = 1.2, SOFT_AT = 8.5, RATING_MAX = 9.6;
 const softCap_ = function (x) { return x <= SOFT_AT ? x : Math.min(RATING_MAX, SOFT_AT + (x - SOFT_AT) / 2); };
 function starBoost_(ratings, date, raters) {
   const R = Math.max(1, raters || 1);
-  Object.keys(ratings).forEach(function (k) { const r = ratings[k], st = r.motm || 0; r.raw = Math.round(10 * r.avg) / 10;
+  Object.keys(ratings).forEach(function (k) { const r = ratings[k], st = r.motm || 0; r.raw = Math.round(10 * (r.raw != null ? r.raw : r.avg)) / 10;
     r.avg = Math.round(10 * softCap_(r.avg + (st ? STAR_K * Math.sqrt(st / R) : 0))) / 10; });
   if (Date.now() < closes_(date)) return ratings;   // before 11am the next morning nothing gives the man of the match away
   const m = motmFor_(date).filter(function (k) { return ratings[k]; }); if (!m.length) return ratings;
@@ -2005,12 +2027,8 @@ function myMatch_(date, token) {
 }
 function gamePublic_(g, full) {
   g = g || gameInfo_(); if (!g || !g.date) return null;
-  const sq = squad_(g.date), by = {}, raters = {};
-  tab_('MatchVotes').forEach(function (r) {
-    if (String(r[0]).slice(0, 10) !== g.date) return; raters[r[1]] = 1;
-    const k = String(r[2]); by[k] = by[k] || { sum: 0, n: 0, motm: 0 }; by[k].sum += Number(r[3]); by[k].n++; by[k].motm += Number(r[4]) ? 1 : 0;
-  });
-  const ratings = {}; Object.keys(by).forEach(function (k) { ratings[k] = { avg: by[k].sum / by[k].n, n: by[k].n, motm: by[k].motm }; });
+  const sq = squad_(g.date), night = matchAgg_()[g.date] || { ballots: {}, by: {} }, by = night.by, raters = night.ballots;
+  const ratings = {}; Object.keys(by).forEach(function (k) { ratings[k] = { avg: by[k].s / by[k].n, raw: by[k].rs / by[k].n, n: by[k].n, motm: by[k].st }; });   // evened out for generous / stingy raters
   starBoost_(ratings, g.date, Object.keys(raters).length); applyFix_(ratings, g.date);
   (g.teams ? g.teams.black.concat(g.teams.white, g.teams.red || []) : []).concat(g.list || []).forEach(function (n) { if (!sq[n.toLowerCase()]) sq[n.toLowerCase()] = n; });
   const closes = closes_(g.date), final = Date.now() >= closes;
@@ -2052,6 +2070,7 @@ function tab_(name) {
   return rows;
 }
 function bust_(name) {
+  if (name === 'MatchVotes') MATCH_AGG_ = null;
   SpreadsheetApp.flush();   // Sheets batches writes until the script ends; without this, a request landing in between could re-cache the old rows for 5 minutes
   const c = cache_(), meta = c.get('rows|' + name);
   if (meta) { const keys = ['rows|' + name]; for (let i = 0; i < Number(meta); i++) keys.push('rows|' + name + '|' + i); c.removeAll(keys); }

@@ -5032,7 +5032,7 @@ function paintGame(el, view, open, toggleFn) {
   const meName = me ? me.name : '';
   const isPost = ph === 'post' || ph === 'final';
   const gr = g.ratings || {}, minR = minRaters(g), showRt = isPostPh(ph) && (g.raters || 0) >= minR && Object.keys(gr).length > 0, rtOf = n => showRt && gr[n] && gr[n].n >= 2 ? gr[n].avg : null;
-  const topRt = ph === 'final' ? Object.keys(gr).filter(n => rtOf(n) != null).sort((a, b) => gr[b].avg - gr[a].avg)[0] : '';   // gold reads as man of the match, so the top rating only goes gold once voting has closed
+  const topRt = ph === 'final' ? ((g.motm || [])[0] || '') : '';   // gold is the man of the match's rating, once voting has closed
   const byRt = arr => showRt ? arr.slice().sort((x, y) => (rtOf(y) ?? -1) - (rtOf(x) ?? -1)) : arr;
   const plRow = n => { const p = ALL_PLAYERS.find(x => x.name === n), v = rtOf(n), star = ph === 'final' && (g.motm || []).includes(n);
     return `<div class="gd-pl${n === meName ? ' me' : ''}${p ? ' tap' : ''}"${p ? ` onclick="openPlayerByName('${esc(n).replace(/'/g, "\\'")}')"` : ''}>${p ? photo(p, 'avatar') : '<span class="avatar ph"><span class="fb">+</span></span>'}<span class="gd-pl-n">${esc(n)}${star ? ' <i class="gd-star">★</i>' : ''}</span>${showRt ? `<b class="num rt${n === topRt ? ' hi' : ''}${v == null ? ' none' : ''}">${v != null ? v.toFixed(1) : '–'}</b>` : ''}</div>`; };
@@ -5415,7 +5415,7 @@ function matchCardHtml(g, open, toggle) {
   const three = isThree(g), res = three ? (sc && sc.red != null ? resultTxt(sc).replace(/ [\d–]+$/, '') : '3 teams') : !sc ? 'No score' : sc.black === sc.white ? 'Draw' : `${sc.black > sc.white ? 'Black' : 'White'} won`;
   const hasTeams = (g.black || []).length || (g.white || []).length, played = hasTeams ? g.black.length + g.white.length + (g.red || []).length : (g.list || []).length;
   const me = VOTER && VOTER.ok ? VOTER.name : '', mySide = three ? '' : me && (g.black || []).includes(me) ? 'black' : me && (g.white || []).includes(me) ? 'white' : '', hasRt = (g.raters || 0) >= minR && Object.keys(r).length > 0, rt = n => hasRt && r[n] && r[n].n >= 2 ? r[n].avg : null;
-  const best = closed ? Object.keys(r).filter(n => rt(n) != null).sort((x, y) => r[y].avg - r[x].avg)[0] : '';
+  const best = closed ? (motm[0] || '') : '';   // gold is the man of the match's rating
   const MG = g.mgr && g.mgr.ratings && Object.keys(g.mgr.ratings).length ? g.mgr : null;
   const pl = n => { const p = ALL_PLAYERS.find(x => x.name === n), v = rt(n), mv = MG ? MG.ratings[n] : null;
     return `<div class="mc-p${motm.includes(n) ? ' motm' : ''}${n === me ? ' me' : ''}${p ? ' tap' : ''}"${p ? ` onclick="openPlayerByName('${esc(n).replace(/'/g, "\\'")}')"` : ''}>${p ? photo(p, 'avatar') : '<span class="avatar ph"><span class="fb">+</span></span>'}<span class="mc-n">${esc(n)}${motm.includes(n) ? ' <i>★</i>' : ''}</span>${mv != null ? `<em class="mc-mgr${MG.star === n ? ' pick' : ''}" title="The Manager’s rating">${fmtMgr(mv)}</em>` : ''}${hasRt ? `<b class="num rt${n === best ? ' hi' : ''}${v == null ? ' none' : ''}">${v != null ? v.toFixed(1) : '–'}</b>` : ''}</div>`; };
