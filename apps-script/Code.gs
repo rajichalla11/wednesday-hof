@@ -1942,7 +1942,7 @@ function matchAgg_() {
 }
 /* Man-of-the-match stars lift a player's match rating, by the share of that night's raters who starred him, with each extra star
    worth a little less: +1.2 × √(stars ÷ raters), so 1 star of 10 ≈ +0.4, 3 ≈ +0.7, 5 ≈ +0.85. Ratings stay realistic: anything over
-   8.5 is pulled in by half and nothing goes above 9.6. Once voting has closed, the man of the match always finishes top (0.1 above
+   8.5 is pulled in by half and nothing goes above 9.6. The man of the match (most stars so far, while voting is open) always finishes top (0.1 above
    the best if he isn't already). Raji's fixes still win. */
 const STAR_K = 1.2, SOFT_AT = 8.5, RATING_MAX = 9.6;
 const softCap_ = function (x) { return x <= SOFT_AT ? x : Math.min(RATING_MAX, SOFT_AT + (x - SOFT_AT) / 2); };
@@ -1950,7 +1950,6 @@ function starBoost_(ratings, date, raters) {
   const R = Math.max(1, raters || 1);
   Object.keys(ratings).forEach(function (k) { const r = ratings[k], st = r.motm || 0; r.raw = Math.round(10 * (r.raw != null ? r.raw : r.avg)) / 10;
     r.avg = Math.round(10 * softCap_(r.avg + (st ? STAR_K * Math.sqrt(st / R) : 0))) / 10; });
-  if (Date.now() < closes_(date)) return ratings;   // before 11am the next morning nothing gives the man of the match away
   const m = motmFor_(date).filter(function (k) { return ratings[k]; }); if (!m.length) return ratings;
   const best = Math.max.apply(null, [0].concat(Object.keys(ratings).filter(function (k) { return m.indexOf(k) < 0 && ratings[k].n >= 2; }).map(function (k) { return ratings[k].avg; })));
   m.forEach(function (k) { if (ratings[k].avg <= best) ratings[k].avg = Math.min(RATING_MAX, Math.round(10 * best + 1) / 10); });
