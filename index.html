@@ -4518,8 +4518,9 @@ function renderBalAdmin() {
   const { fee, asOf, rows } = balData(), list = rows.filter(x => BAL_ALL || x.active);
   const owe = list.filter(x => x.state === 'owe').sort((a, b) => a.balance - b.balance), low = list.filter(x => x.state === 'low').sort((a, b) => a.balance - b.balance), ok = list.filter(x => x.state === 'ok').sort((a, b) => a.balance - b.balance);
   const owed = owe.reduce((t, x) => t + -x.balance, 0), held = rows.reduce((t, x) => t + Math.max(0, x.balance), 0);
-  const day = s => s ? `${s.label}${s.labelYear && s.labelYear !== new Date().getFullYear() ? ' ' + s.labelYear : ''}` : '';
-  const sub = x => `${x.n ? `${x.n} of the last 8` : 'Not in the last 8'}${x.last >= 0 ? ` · last ${esc(day(SESSIONS[x.last]))}` : ''}`;
+  const day = s => s && s.date ? s.date.toLocaleDateString('en-GB', { timeZone: NBO, weekday: 'short', day: 'numeric', month: 'short' }) : '';
+  const played = x => { const act = x.members.filter(m => m.n > 0); return act.length > 1 ? `${act.map(m => m.n).join(' + ')} of the last 8` : x.n ? `${x.n} of the last 8` : 'Not in the last 8'; };
+  const sub = x => `${played(x)}${x.last >= 0 ? ` · last ${esc(day(SESSIONS[x.last]))}` : ''}`;
   const left = x => x.state === 'owe' ? `≈ ${Math.max(1, Math.round(-x.balance / fee))} game${Math.round(-x.balance / fee) > 1 ? 's' : ''} behind` : x.left < 1 ? 'Under a game left' : `≈ ${Math.floor(x.left)} game${Math.floor(x.left) === 1 ? '' : 's'} left${x.names.length > 1 ? ' each' : ''}`;
   const meter = x => x.state === 'owe' ? 100 : Math.max(4, Math.min(100, 100 * (1 - x.left / 10)));
   const row = x => `<button class="bal-row ${x.state}" onclick="balTopUp('${esc(x.holder.name).replace(/'/g, "\\'")}')">
