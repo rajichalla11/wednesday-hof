@@ -4048,8 +4048,8 @@ function splashFor() {
       else if (inList) picks.push([1, `${ko} · <b>You're in</b>`, 'gd|' + fx.date]);
       else picks.push([5, left ? `${ko} · <b>${left} spot${left === 1 ? '' : 's'} left</b>` : `${ko} · Full`, '']); }
     const L = (R.games || []).filter(g => g.b != null && g.w != null && koOf(g) < now && now - koOf(g) < 40 * 3600000).sort((a, b) => b.date.localeCompare(a.date))[0];
-    if (L && me && L.r != null) { const k = SC3.find(t => has(L[t], me.name)), s3 = { red: L.r, black: L.b, white: L.w }, all3 = SC3.map(t => s3[t]).join('–');
-      if (k) { const x = won3(s3, k); picks.push([2, has(L.motm, me.name) ? `${all3} · <b>You were man of the match</b>` : x === ' won' ? `<b>${TEAM_NAME[k]} won ${all3}</b>` : x === ' level' ? `<b>${TEAM_NAME[k]} level at the top · ${all3}</b>` : `${TEAM_NAME[k]} scored ${s3[k]} · <b>next one's yours</b>`, 'ag|' + L.date]); } }
+    if (L && me && L.r != null) { const k = SC3.find(t => has(L[t], me.name)), s3 = { red: L.r, black: L.b, white: L.w }, all3 = SC3.map(t => s3[t]).sort((a, b) => b - a).join('–');   // highest first: 7–6–4
+      if (k) { const x = won3(s3, k); picks.push([2, has(L.motm, me.name) ? `${all3} · <b>You were man of the match</b>` : x === ' won' ? `<b>You won · ${TEAM_NAME[k]} ${all3}</b>` : x === ' level' ? `<b>${TEAM_NAME[k]} level at the top · ${all3}</b>` : `${TEAM_NAME[k]} scored ${s3[k]} · <b>next one's yours</b>`, 'ag|' + L.date]); } }
     else if (L && me) { const side = has(L.black, me.name) ? 'b' : has(L.white, me.name) ? 'w' : '';   // only for people who played, from their side
       if (side) { const us = side === 'b' ? L.b : L.w, them = side === 'b' ? L.w : L.b;
         const line = has(L.motm, me.name) ? `${us}–${them} · <b>You were man of the match</b>` : us > them ? `<b>You won ${us}–${them}</b>` : us < them ? `Lost ${us}–${them} · <b>next one's yours</b>` : `<b>Drew ${us}–${them}</b>`;
@@ -4145,7 +4145,7 @@ function formFor(p, limit = 8) {
     const s3 = g.r != null && g.b != null && g.w != null ? { red: g.r, black: g.b, white: g.w } : null;
     let res = ''; if (s3 && side) { const x = won3(s3, side); res = x === ' won' ? 'W' : x === ' level' ? 'D' : 'L'; }
     else if (side && side !== 'red' && !(g.red || []).length && g.b != null && g.w != null) { const m = side === 'black' ? g.b : g.w, t = side === 'black' ? g.w : g.b; res = m > t ? 'W' : m < t ? 'L' : 'D'; }
-    out.push({ g, side, res, score: s3 ? SC3.map(k => s3[k]).join('–') : g.b != null && g.w != null ? (side === 'white' ? `${g.w}–${g.b}` : `${g.b}–${g.w}`) : '', rt: rt ? rt.avg : null, n: rt ? rt.n : 0, motm: (g.motm || []).includes(p.name) });
+    out.push({ g, side, res, score: s3 ? SC3.map(k => s3[k]).sort((a, b) => b - a).join('–') : g.b != null && g.w != null ? (side === 'white' ? `${g.w}–${g.b}` : `${g.b}–${g.w}`) : '', rt: rt ? rt.avg : null, n: rt ? rt.n : 0, motm: (g.motm || []).includes(p.name) });
     if (out.length >= limit) break;
   }
   return out;
