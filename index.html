@@ -84,6 +84,31 @@
   .btn.link { background: none; color: var(--fg-3); padding: 0; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
   .empty { padding: 28px 16px; border: 1px dashed var(--line-2); border-radius: 8px; color: var(--fg-2); font-size: 13px; text-align: center; }
   .lift-list { display: grid; gap: 6px; }
+  .bal-top { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .bal-stat { padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: linear-gradient(180deg, var(--surface-2), var(--surface)); }
+  .bal-stat span { display: block; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--fg-3); }
+  .bal-stat b { display: block; font-size: 22px; font-weight: 700; margin-top: 6px; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+  .bal-stat small { color: var(--fg-3); font-size: 11.5px; }
+  .bal-stat.owe { border-color: rgba(229,72,77,.35); background: linear-gradient(180deg, rgba(229,72,77,.12), var(--surface)); } .bal-stat.owe b { color: var(--neg); }
+  .bal-stat.low { border-color: rgba(227,192,98,.3); background: linear-gradient(180deg, rgba(227,192,98,.10), var(--surface)); } .bal-stat.low b { color: var(--gold); }
+  .bal-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 14px 0 4px; } .bal-bar small { color: var(--fg-3); font-size: 12px; flex: 1; }
+  .bal-bar .seg { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); }
+  .bal-bar .seg button { border: 0; background: none; color: var(--fg-2); font: inherit; font-size: 12.5px; padding: 5px 12px; border-radius: 999px; cursor: pointer; } .bal-bar .seg button.on { background: var(--fg); color: var(--bg); font-weight: 600; }
+  .bal-g { margin-top: 16px; } .bal-gh { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; list-style: none; cursor: default; } .bal-gh::-webkit-details-marker { display: none; }
+  .bal-gh span { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; font-weight: 700; color: var(--fg-2); } .bal-gh em { font-style: normal; font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--surface-3); color: var(--fg-2); } .bal-gh small { margin-left: auto; color: var(--fg-3); font-size: 11.5px; }
+  .bal-g.owe .bal-gh span { color: var(--neg); } .bal-g.low .bal-gh span { color: var(--gold); } details.bal-g summary { cursor: pointer; } details.bal-g[open] summary small { visibility: hidden; }
+  .bal-list { display: grid; gap: 6px; }
+  .bal-row { position: relative; overflow: hidden; display: grid; grid-template-columns: 40px 1fr auto; gap: 12px; align-items: center; width: 100%; text-align: left; padding: 10px 14px 12px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--fg); font: inherit; cursor: pointer; transition: border-color .15s var(--ease), transform .15s var(--ease); }
+  .bal-row:hover { border-color: var(--line-2); transform: translateY(-1px); }
+  .bal-row.owe { border-left: 3px solid var(--neg); } .bal-row.low { border-left: 3px solid var(--gold); }
+  .bal-ph { position: relative; width: 40px; height: 40px; } .bal-ph .lift-ph { width: 40px; height: 40px; }
+  .bal-ph i { position: absolute; right: -4px; bottom: -3px; font-style: normal; font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 999px; background: var(--fg); color: var(--bg); border: 2px solid var(--surface); }
+  .bal-n b { display: block; font-size: 14.5px; } .bal-n small { color: var(--fg-3); font-size: 11.5px; }
+  .bal-v { text-align: right; } .bal-v b { display: block; font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; } .bal-v small { color: var(--fg-3); font-size: 11px; }
+  .bal-row.owe .bal-v b { color: var(--neg); } .bal-row.low .bal-v b { color: var(--gold); }
+  .bal-m { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: transparent; } .bal-m i { display: block; height: 100%; }
+  .bal-row.owe .bal-m i { background: linear-gradient(90deg, rgba(229,72,77,.15), var(--neg)); } .bal-row.low .bal-m i { background: linear-gradient(90deg, rgba(227,192,98,.1), var(--gold)); }
+  @media (max-width: 560px) { .bal-top { grid-template-columns: 1fr 1fr; } .bal-top .bal-stat:last-child { grid-column: 1 / -1; } .bal-stat b { font-size: 19px; } }
   .lift-row { display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: center; width: 100%; text-align: left; padding: 8px 12px 8px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--fg); font: inherit; cursor: pointer; }
   .lift-row:hover { border-color: var(--line-2); } .lift-ph { width: 34px; height: 34px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: var(--surface-2); font-size: 13px; } .lift-ph img { width: 100%; height: 100%; object-fit: cover; }
   .lift-n b { display: block; font-size: 14px; } .lift-n small { color: var(--fg-3); font-size: 11.5px; } .lift-d { font-size: 12px; color: var(--gold); text-align: right; }
@@ -3106,6 +3131,7 @@ async function renderYou() {
         <div class="gp-foot"><button class="btn link" onclick="saveGame(true)">Clear · no game</button><span class="muted" id="gd-admin-st"></span><button class="btn" onclick="saveGame(false)">Save game day</button></div>
       </div></section>
     <section><div class="sh"><h2>All games</h2><span>Fix the score, teams or who played for any game</span></div><div id="games-admin"></div></section>
+    <section><div class="sh"><h2>Balances</h2><span>Who owes and who's running low · tap someone to add money</span></div><div id="bal-admin"></div></section>
     <section><div class="sh"><h2>Add money</h2><span>Goes on the sheet as paid in · they get a notification</span></div><div id="topups-admin"></div></section>
     <section><div class="sh"><h2>Strikes</h2><span>Dropping out of a spot within 36 hours of kick-off</span></div><div id="strikes-admin"></div></section>
     <section><div class="sh"><h2>Awards votes</h2><span>Who has voted · names only, never their picks</span></div><div id="awv-admin"></div></section>
@@ -3120,7 +3146,7 @@ async function renderYou() {
     <section><div class="sh"><h2>Starting points</h2><span>The suggested level voters see · saves as you type</span></div><div id="seed-body"><div class="loading">Loading…</div></div></section>
     <section><div class="sh"><h2>Self-ratings</h2><span>How players rated themselves</span></div><div id="admin-body"><div class="loading">Loading…</div></div></section>` : ''}`;
   const aw = document.getElementById('admin-wrap');   // the admin's panels live on their own tab so Home stays short
-  if (aw) { aw.innerHTML = v.isAdmin ? adminShellHtml() : ''; if (v.isAdmin) { const ORDER = ['ga-teams', 'games-admin', 'motm-admin', 'lift-body', 'plx-body', 'pending-body', 'strikes-admin', 'awv-admin', 'seed-body', 'admin-body', 'topups-admin', 'bc-body', 'seen-body', 'activity-body', 'named-body'], rank = sec => { const i = ORDER.findIndex(id => sec.querySelector('#' + id)); return i < 0 ? 99 : i; };
+  if (aw) { aw.innerHTML = v.isAdmin ? adminShellHtml() : ''; if (v.isAdmin) { const ORDER = ['ga-teams', 'games-admin', 'motm-admin', 'lift-body', 'plx-body', 'pending-body', 'strikes-admin', 'awv-admin', 'seed-body', 'admin-body', 'bal-admin', 'topups-admin', 'bc-body', 'seen-body', 'activity-body', 'named-body'], rank = sec => { const i = ORDER.findIndex(id => sec.querySelector('#' + id)); return i < 0 ? 99 : i; };
       [...meb.querySelectorAll(':scope > section')].sort((x, y) => rank(x) - rank(y)).forEach(sec => { sec.classList.add('adm-sec'); sec.dataset.grp = admGroupOf(sec); aw.appendChild(sec);
         const fk = ['seed-body', 'admin-body', 'named-body', 'games-admin'].find(id => sec.querySelector('#' + id));
         if (fk) { sec.classList.add('adm-fold'); if (!ADM_UNFOLD.has(fk)) sec.classList.add('folded'); const h = sec.querySelector('.sh'); h.insertAdjacentHTML('beforeend', '<i class="fx-chev"></i>'); h.onclick = () => { sec.classList.toggle('folded'); ADM_UNFOLD[sec.classList.contains('folded') ? 'delete' : 'add'](fk); }; } }); admShow(ADM_GRP); try { renderGamesAdmin(); } catch (_) {} } }
@@ -4069,7 +4095,7 @@ const ADM_GROUPS = [['games', 'Games'], ['players', 'Players'], ['money', 'Money
 let ADM_GRP = (() => { try { return localStorage.getItem('w910_adm') || 'games'; } catch (_) { return 'games'; } })();
 function admGroupOf(sec) {
   const has = id => !!sec.querySelector('#' + id);
-  return has('ga-teams') || has('games-admin') || has('motm-admin') ? 'games' : has('topups-admin') ? 'money' : has('activity-body') || has('named-body') || has('seen-body') || has('bc-body') ? 'activity' : 'players';
+  return has('ga-teams') || has('games-admin') || has('motm-admin') ? 'games' : has('topups-admin') || has('bal-admin') ? 'money' : has('activity-body') || has('named-body') || has('seen-body') || has('bc-body') ? 'activity' : 'players';
 }
 function setViewAs(m) { try { if (m) localStorage.setItem('w910_viewas', m); else localStorage.removeItem('w910_viewas'); localStorage.removeItem('w910_me'); } catch (_) {} location.href = location.pathname + (m ? '#home' : '#admin'); location.reload(); }
 function adminShellHtml() {
@@ -4469,6 +4495,67 @@ function renderSeen() {
     : (x.recent || []).map(v => `<div class="seen-row">${v.name ? av(v.name) : '<span class="avatar ph"><span class="fb">·</span></span>'}<span class="seen-n"><b>${v.name ? esc(v.name) : 'Someone new'}</b><small>${v.m ? 'Phone' : 'Computer'}${v.page ? ' · ' + esc({ home: 'Home', hall: 'Players', matches: 'Matches', history: 'History', me: 'Me', admin: 'Admin' }[v.page] || v.page) : ''} · device …${esc(v.dev)}</small></span><span class="seen-r"><b>${ago(v.ts)}</b><small>${esc(when(v.ts))}</small></span></div>`).join('');
   el.innerHTML = seg + `<div class="seen-list">${list || '<div class="empty">Nothing yet.</div>'}</div>`;
 }
+/* Balances: one row per pot (brothers share one), active = played in the last 8 games on the sheet.
+   Weeks left = balance ÷ (latest game fee × active members on the pot). Low = under 5 games each. */
+let BAL_ALL = false;
+function balData() {
+  const S = SESSIONS, L = S.length - 1, from = Math.max(0, S.length - 8);
+  const feeCount = {}; ALL_PLAYERS.forEach(p => { const f = p.money && p.money[0] && p.money[0].fees ? p.money[0].fees[L] : 0; if (f > 0) feeCount[f] = (feeCount[f] || 0) + 1; });
+  const fee = Number(Object.keys(feeCount).sort((a, b) => feeCount[b] - feeCount[a])[0]) || 350;
+  const recent = p => { let n = 0, last = -1; for (let i = from; i <= L; i++) if (p.attendance && p.attendance[i]) { n++; last = i; } if (last < 0) for (let i = from - 1; i >= 0; i--) if (p.attendance && p.attendance[i]) { last = i; break; } return { n, last }; };
+  const pots = new Map();
+  ALL_PLAYERS.forEach(p => { if (!p.money || !p.money.length) return; const pot = potOf(p), h = pot.holder.name;
+    if (!pots.has(h)) pots.set(h, { holder: pot.holder, balance: pot.balance, members: [], n: 0, last: -1 });
+    const x = pots.get(h), r = recent(p); x.members.push({ p, n: r.n }); x.n += r.n; x.last = Math.max(x.last, r.last); });
+  const rows = [...pots.values()].filter(x => !isNaN(x.balance)).map(x => {
+    const act = x.members.filter(m => m.n > 0), each = Math.max(1, act.length), left = x.balance / (fee * each);
+    const names = (act.length ? act : x.members).map(m => m.p.name).sort((a, b) => (a === x.holder.name ? -1 : b === x.holder.name ? 1 : a.localeCompare(b)));
+    return Object.assign(x, { active: act.length > 0, names, left, state: x.balance < 0 ? 'owe' : left < 5 ? 'low' : 'ok' }); });
+  return { fee, asOf: S[L], rows };
+}
+function renderBalAdmin() {
+  const el = document.getElementById('bal-admin'); if (!el || !ALL_PLAYERS.length || !SESSIONS.length) return;
+  const { fee, asOf, rows } = balData(), list = rows.filter(x => BAL_ALL || x.active);
+  const owe = list.filter(x => x.state === 'owe').sort((a, b) => a.balance - b.balance), low = list.filter(x => x.state === 'low').sort((a, b) => a.balance - b.balance), ok = list.filter(x => x.state === 'ok').sort((a, b) => a.balance - b.balance);
+  const owed = owe.reduce((t, x) => t + -x.balance, 0), held = rows.reduce((t, x) => t + Math.max(0, x.balance), 0);
+  const day = s => s ? `${s.label}${s.labelYear && s.labelYear !== new Date().getFullYear() ? ' ' + s.labelYear : ''}` : '';
+  const sub = x => `${x.n ? `${x.n} of the last 8` : 'Not in the last 8'}${x.last >= 0 ? ` · last ${esc(day(SESSIONS[x.last]))}` : ''}`;
+  const left = x => x.state === 'owe' ? `≈ ${Math.max(1, Math.round(-x.balance / fee))} game${Math.round(-x.balance / fee) > 1 ? 's' : ''} behind` : x.left < 1 ? 'Under a game left' : `≈ ${Math.floor(x.left)} game${Math.floor(x.left) === 1 ? '' : 's'} left${x.names.length > 1 ? ' each' : ''}`;
+  const meter = x => x.state === 'owe' ? 100 : Math.max(4, Math.min(100, 100 * (1 - x.left / 10)));
+  const row = x => `<button class="bal-row ${x.state}" onclick="balTopUp('${esc(x.holder.name).replace(/'/g, "\\'")}')">
+      <span class="bal-ph">${photo(x.holder, 'lift-ph')}${x.names.length > 1 ? `<i>+${x.names.length - 1}</i>` : ''}</span>
+      <span class="bal-n"><b>${esc(x.names.join(' & '))}</b><small>${sub(x)}</small></span>
+      <span class="bal-v"><b>${x.balance < 0 ? '−' : ''}${Math.abs(Math.round(x.balance)).toLocaleString('en')}</b><small>${left(x)}</small></span>
+      ${x.state === 'ok' ? '' : `<span class="bal-m"><i style="width:${meter(x).toFixed(0)}%"></i></span>`}</button>`;
+  const group = (k, t, xs, note) => xs.length ? `<div class="bal-g ${k}"><div class="bal-gh"><span>${t}</span><em>${xs.length}</em>${note ? `<small>${note}</small>` : ''}</div><div class="bal-list">${xs.map(row).join('')}</div></div>` : '';
+  el.innerHTML = `<div class="bal">
+    <div class="bal-top">
+      <div class="bal-stat owe"><span>Owed to the pot</span><b>KES ${owed.toLocaleString('en')}</b><small>${owe.length} ${owe.length === 1 ? 'player' : 'players'}</small></div>
+      <div class="bal-stat low"><span>Running low</span><b>${low.length}</b><small>under 5 games each</small></div>
+      <div class="bal-stat"><span>In credit</span><b>KES ${held.toLocaleString('en')}</b><small>across every pot</small></div>
+    </div>
+    <div class="bal-bar"><div class="seg"><button class="${BAL_ALL ? '' : 'on'}" onclick="BAL_ALL=false;renderBalAdmin()">Active</button><button class="${BAL_ALL ? 'on' : ''}" onclick="BAL_ALL=true;renderBalAdmin()">Everyone</button></div>
+      <small>From the sheet as of ${esc(day(asOf))} · a game is about KES ${fee.toLocaleString('en')}</small>
+      <button class="btn ghost" onclick="balCopy(this)">Copy for WhatsApp</button></div>
+    ${group('owe', 'Owing', owe, 'Please top up')}
+    ${group('low', 'Running low', low)}
+    ${ok.length ? `<details class="bal-g ok"><summary class="bal-gh"><span>All good</span><em>${ok.length}</em><small>Show</small></summary><div class="bal-list">${ok.map(row).join('')}</div></details>` : ''}
+  </div>`;
+}
+function balCopy(btn) {
+  const { fee, asOf, rows } = balData(), act = rows.filter(x => x.active), n = x => `${x.names.join(' & ')} ${x.balance < 0 ? '−' : ''}${Math.abs(Math.round(x.balance)).toLocaleString('en')}${x.names.length > 1 ? ' (shared)' : ''}`;
+  const owe = act.filter(x => x.state === 'owe').sort((a, b) => a.balance - b.balance), low = act.filter(x => x.state === 'low').sort((a, b) => a.balance - b.balance);
+  const wd = asOf && asOf.date ? asOf.date.toLocaleDateString('en-GB', { timeZone: NBO, weekday: 'short', day: 'numeric', month: 'short' }) : '';
+  const txt = `💰 *Balance check* (as of ${wd})\n\n` + (owe.length ? `*Owing, please top up* 🙏\n${owe.map(n).join('\n')}\n\n` : '') + (low.length ? `*Running low*\n${low.map(n).join('\n')}\n\n` : '')
+    + `Games are about KES ${fee.toLocaleString('en')} each. Check your balance on the site 👉 ${location.host}`;
+  const done = () => { btn.textContent = 'Copied ✓'; setTimeout(() => { if (btn.isConnected) btn.textContent = 'Copy for WhatsApp'; }, 2200); };
+  if (navigator.clipboard) navigator.clipboard.writeText(txt).then(done, () => prompt('Copy this', txt)); else prompt('Copy this', txt);
+}
+function balTopUp(name) {
+  const i = document.getElementById('am-n'); if (!i) return;
+  i.value = name; try { amCheck(); } catch (_) {}
+  i.closest('section').scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(() => { const a = document.getElementById('am-a'); if (a) a.focus({ preventScroll: true }); }, 450);
+}
 function renderTopupsAdmin() {
   const el = document.getElementById('topups-admin'), a = window.__ADMIN; if (!el || !a) return;
   const list = a.topups || [], d = ts => new Date(ts).toLocaleDateString('en-GB', { timeZone: NBO, day: 'numeric', month: 'short', year: 'numeric' });
@@ -4679,7 +4766,7 @@ async function renderAdmin(me) {
     return;
   }
   window.__ADMIN = a;
-  [() => renderSeedEditor(a), renderNamed, renderMotmAdmin, renderGamesAdmin, renderTopupsAdmin, renderAdminTodo, renderSeen, renderBroadcast, renderPlx, renderLift].forEach(f => { try { f(); } catch (e) { console.error(e); } });   // one panel failing must not blank the others
+  [() => renderSeedEditor(a), renderNamed, renderMotmAdmin, renderGamesAdmin, renderTopupsAdmin, renderBalAdmin, renderAdminTodo, renderSeen, renderBroadcast, renderPlx, renderLift].forEach(f => { try { f(); } catch (e) { console.error(e); } });   // one panel failing must not blank the others
   const ab = document.getElementById('activity-body');
   if (ab) { const x = a.activity; if (!x) ab.innerHTML = `<div class="empty">No visits recorded yet.</div>`; else {
     const seenNames = new Set(x.names.map(n => n.name.toLowerCase()));
@@ -4874,7 +4961,7 @@ function renderGameday() {
   try { renderWeek(); } catch (e) { console.error(e); }
   try { renderStats(); } catch (e) { console.error(e); }
   try { if (VOTER && VOTER.isAdmin && !document.querySelector('#games-admin .ga[open]')) renderGamesAdmin(); } catch (e) { console.error(e); }
-  try { if (VOTER && VOTER.isAdmin) { renderStrikesAdmin(); renderAwardVotedAdmin(); renderAdminTodo(); } } catch (e) { console.error(e); }
+  try { if (VOTER && VOTER.isAdmin) { renderStrikesAdmin(); renderAwardVotedAdmin(); renderBalAdmin(); renderAdminTodo(); } } catch (e) { console.error(e); }
   try { renderFixtures(); } catch (e) { console.error(e); }
   const el = document.getElementById('gameday'), ll = document.getElementById('lastline'); if (!el) return;
   const L = RATINGS && RATINGS.ok && ALL_PLAYERS.length ? RATINGS.last : null, now = Date.now();
