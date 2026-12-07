@@ -823,7 +823,7 @@ function gamesPublic_() {
   if (ss_().getSheetByName('MatchVotes')) tab_('MatchVotes').forEach(function (r) { const d = String(r[0]).slice(0, 10), k = String(r[2]); (raters[d] = raters[d] || {})[r[1]] = 1;
     const g = (sums[d] = sums[d] || {}); g[k] = g[k] || { s: 0, n: 0, st: 0 }; g[k].s += Number(r[3]); g[k].n++; g[k].st += Number(r[4]) ? 1 : 0; });
   const mg = mgrByDate_(), fx = matchFixes_();
-  const avgs = function (d) { const out = {}, g = sums[d] || {}; Object.keys(g).forEach(function (k) { if (g[k].n >= 2) out[k] = { avg: g[k].s / g[k].n, n: g[k].n, motm: g[k].st }; }); return starBoost_(out, d); };   // the form guide: each player's average from that night (2+ votes)
+  const avgs = function (d) { const out = {}, g = sums[d] || {}; Object.keys(g).forEach(function (k) { if (g[k].n >= 2) out[k] = { avg: g[k].s / g[k].n, n: g[k].n, motm: g[k].st }; }); return starBoost_(out, d, Object.keys(raters[d] || {}).length); };   // the form guide: each player's average from that night (2+ votes)
   return tab_('Games').map(function (r) { const split = function (v) { return String(v || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); };
     const d = String(r[0]).slice(0, 10), settled = now >= closes_(d);   // man of the match shows the next morning, once voting has closed
     return { date: d, black: split(r[1]), white: split(r[2]), red: split(r[13]), b: r[3] === '' ? null : Number(r[3]), w: r[4] === '' ? null : Number(r[4]), r: r[3] === '' || r[14] === '' || r[14] == null ? null : Number(r[14]), nt: Math.max(2, Number(r[9]) || 2), minR: minRaters_(d),
@@ -1918,15 +1918,20 @@ function matchFixes_() {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !n) return; out[d] = out[d] || {}; if (r[2] === '' || isNaN(v)) delete out[d][n]; else out[d][n] = v; });
   return out;
 }
-/* Man-of-the-match stars lift a player's match rating: +0.3 for each star (up to 10). Once voting has closed, the man of the
-   match also always finishes top of the night: if he's still not above everyone, he goes 0.1 above the best. Raji's fixes still win. */
-const STAR_BONUS = 0.3;
-function starBoost_(ratings, date) {
-  Object.keys(ratings).forEach(function (k) { const r = ratings[k]; r.raw = r.avg; r.avg = Math.min(10, Math.round(10 * (r.avg + STAR_BONUS * (r.motm || 0))) / 10); });
+/* Man-of-the-match stars lift a player's match rating, by the share of that night's raters who starred him, with each extra star
+   worth a little less: +1.2 × √(stars ÷ raters), so 1 star of 10 ≈ +0.4, 3 ≈ +0.7, 5 ≈ +0.85. Ratings stay realistic: anything over
+   8.5 is pulled in by half and nothing goes above 9.6. Once voting has closed, the man of the match always finishes top (0.1 above
+   the best if he isn't already). Raji's fixes still win. */
+const STAR_K = 1.2, SOFT_AT = 8.5, RATING_MAX = 9.6;
+const softCap_ = function (x) { return x <= SOFT_AT ? x : Math.min(RATING_MAX, SOFT_AT + (x - SOFT_AT) / 2); };
+function starBoost_(ratings, date, raters) {
+  const R = Math.max(1, raters || 1);
+  Object.keys(ratings).forEach(function (k) { const r = ratings[k], st = r.motm || 0; r.raw = Math.round(10 * r.avg) / 10;
+    r.avg = Math.round(10 * softCap_(r.avg + (st ? STAR_K * Math.sqrt(st / R) : 0))) / 10; });
   if (Date.now() < closes_(date)) return ratings;   // before 11am the next morning nothing gives the man of the match away
   const m = motmFor_(date).filter(function (k) { return ratings[k]; }); if (!m.length) return ratings;
   const best = Math.max.apply(null, [0].concat(Object.keys(ratings).filter(function (k) { return m.indexOf(k) < 0 && ratings[k].n >= 2; }).map(function (k) { return ratings[k].avg; })));
-  m.forEach(function (k) { if (ratings[k].avg <= best) ratings[k].avg = Math.min(10, Math.round(10 * best + 1) / 10); });
+  m.forEach(function (k) { if (ratings[k].avg <= best) ratings[k].avg = Math.min(RATING_MAX, Math.round(10 * best + 1) / 10); });
   return ratings;
 }
 function applyFix_(ratings, date, fx) {
@@ -2006,7 +2011,7 @@ function gamePublic_(g, full) {
     const k = String(r[2]); by[k] = by[k] || { sum: 0, n: 0, motm: 0 }; by[k].sum += Number(r[3]); by[k].n++; by[k].motm += Number(r[4]) ? 1 : 0;
   });
   const ratings = {}; Object.keys(by).forEach(function (k) { ratings[k] = { avg: by[k].sum / by[k].n, n: by[k].n, motm: by[k].motm }; });
-  starBoost_(ratings, g.date); applyFix_(ratings, g.date);
+  starBoost_(ratings, g.date, Object.keys(raters).length); applyFix_(ratings, g.date);
   (g.teams ? g.teams.black.concat(g.teams.white, g.teams.red || []) : []).concat(g.list || []).forEach(function (n) { if (!sq[n.toLowerCase()]) sq[n.toLowerCase()] = n; });
   const closes = closes_(g.date), final = Date.now() >= closes;
   const see = final || !!full;   // until 11am the next morning, only players who rated (and the admin) see the ratings, through me_
