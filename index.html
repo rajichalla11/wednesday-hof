@@ -1733,6 +1733,10 @@
   #wr-ov .lb .bar > i { position: absolute; inset: 0 auto 0 0; width: var(--w); background: rgba(255,255,255,.9); border-radius: 7px; }
   #wr-ov .lb .bar > span { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); mix-blend-mode: difference; color: #fff; white-space: nowrap; }
   #wr-ov .lb .v { text-align: right; font-weight: 900; font-size: 15px; }
+  #wr-ov .money .lb .r { grid-template-columns: 18px 30px 1fr 58px; }
+  #wr-ov .mv { font-size: 96px; font-weight: 900; letter-spacing: -.05em; line-height: .9; margin: 0; }
+  #wr-ov .mvf { display: grid; gap: 6px; } #wr-ov .mvf div { display: grid; grid-template-columns: 1fr auto; gap: 10px; background: rgba(0,0,0,.22); border-radius: 12px; padding: 9px 12px; font-size: 13px; } #wr-ov .mvf b { font-weight: 800; } #wr-ov .mvf span { opacity: .85; text-align: right; }
+  #wr-ov .shc .val { font-size: 40px; font-weight: 900; letter-spacing: -.04em; line-height: 1; } #wr-ov .shc .valk { font-size: 10px; letter-spacing: .12em; opacity: .7; margin-top: 2px; }
   #wr-ov .lb.tall .bar { height: 32px; } #wr-ov .lb.tall .r { font-size: 14.5px; } #wr-ov .lb.tall { gap: 8px; }
   #wr-ov .av { width: 30px; height: 30px; border-radius: 50%; overflow: hidden; background: var(--mono, #333); color: #fff; display: grid; place-items: center; font-size: 10px; font-weight: 800; flex: none; position: relative; }
   #wr-ov .av img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -3569,7 +3573,7 @@ function wrData() {
   for (const p of ALL_PLAYERS) { let c = 0, run = 0, best = 0, first = null, last = null; const months = Array(12).fill(0);
     S.forEach(s => { if (p.attendance[s.i]) { c++; run++; best = Math.max(best, run); first = first || s; last = s; months[s.month - 1]++; } else run = 0; });
     const ever = SESSIONS.findIndex((s, i) => p.attendance[i]);
-    if (c) P[p.name] = { name: p.name, c, best, first: first.label, last: last.label, months, newbie: ever >= 0 && SESSIONS[ever].year === Y }; }
+    if (c) P[p.name] = { name: p.name, c, best, first: wrDay(first), last: wrDay(last), months, newbie: ever >= 0 && SESSIONS[ever].year === Y }; }
   const att = Object.values(P).sort((a, b) => b.c - a.c || a.name.localeCompare(b.name)); att.forEach(x => x.rank = 1 + att.filter(y => y.c > x.c).length);
   const months = MON.map((m, k) => { const ss = S.filter(s => s.month === k + 1); return { m, k, n: ss.length, t: ss.reduce((a, s) => a + s.turnout, 0) }; });
   const G = (R.games || []).filter(g => String(g.date).startsWith(String(Y)));
@@ -3598,6 +3602,22 @@ function wrData() {
     bestDuo: pairs.filter(p => p.n >= 3).sort((a, b) => b.w - a.w || b.n - a.n), freqDuo: [...pairs].sort((a, b) => b.n - a.n),
     newbies: att.filter(x => x.newbie), apps: att.reduce((a, x) => a + x.c, 0) };
 }
+const wrDay = s => s && s.date ? s.date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : (s ? s.label : '');
+/* Market value, as per the group: talent (the card the lads voted), availability (2026 nights), form (match ratings), results and big moments */
+const wrMoney = v => '€' + (v >= 10 ? Math.round(v) : v.toFixed(1)) + 'm';
+function wrValues(D) {
+  if (D.vals) return D.vals;
+  const out = {};
+  for (const a of D.att) { const name = a.name, pl = (RATINGS && RATINGS.players && RATINGS.players[name]) || {}, p = D.P[name], t = D.T[name] || { w: 0, d: 0, l: 0, r: [], motm: 0 };
+    const st = pl.stats && STAT_KEYS.every(k => typeof pl.stats[k] === 'number'), q = st ? STAT_KEYS.reduce((x, k) => x + pl.stats[k], 0) / 6 : 64;
+    const g = t.w + t.d + t.l, ravg = t.r.length ? t.r.reduce((x, r) => x + r.v, 0) / t.r.length : 0;
+    const f = { talent: 1.5 * Math.pow(1.12, q - 60), avail: 0.4 + 0.6 * Math.min(1, p.c / 35), form: t.r.length >= 2 ? 1 + 0.15 * (ravg - 7) : 1, wins: g >= 4 ? 1 + 0.3 * (t.w / g - 0.5) : 1, motm: 1 + 0.08 * Math.min(4, t.motm) };
+    const v = Math.max(0.5, f.talent * f.avail * f.form * f.wins * f.motm);
+    out[name] = { v: v >= 10 ? Math.round(v) : Math.round(v * 10) / 10, q: Math.round(q), rated: st, ravg, g, w: t.w, motm: t.motm, c: p.c, f }; }
+  const order = Object.keys(out).sort((a, b) => out[b].v - out[a].v || a.localeCompare(b)); order.forEach((n, i) => out[n].rank = i + 1);
+  D.vals = out; D.valOrder = order; return out;
+}
+const wrValLine = (v, rank) => rank === 1 ? 'The most valuable player in the group. Not for sale.' : v >= 20 ? "Not for sale. Don't even ask." : v >= 10 ? 'Big-club money.' : v >= 5 ? 'Solid first-team money.' : v >= 2 ? 'Smart signing. Big upside.' : 'Bargain of the window. Snap them up.';
 const WR_MONL = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 const wrFd = d => new Date(d + 'T12:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 const wrFds = d => new Date(d + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
@@ -3651,6 +3671,10 @@ function wrGroupSlides(D) {
   if (D.winPct.length >= 3) { const loyal = D.att.find(x => D.T[x.name] && D.T[x.name].w + D.T[x.name].d + D.T[x.name].l >= 5), lt = loyal && D.T[loyal.name], lg = lt && lt.w + lt.d + lt.l;
     s.push(wrS('Winners', 'linear-gradient(165deg,#3ddc84,#0e7a46 60%,#03281a)', `<h2>Best win rate · 5+ games</h2>${wrLb(D.winPct.slice(0, 6).map(x => ({ n: x.n, v: Math.round(100 * x.p) })), 100, r => r.v + '%', true)}
       ${loyal && lt.w / lg < 0.35 ? `<div class="duo" style="grid-template-columns:auto 1fr">${wrAv(loyal.name, 'width:58px;height:58px;border:3px solid #fff')}<div><div class="k">Loyalty award</div><div class="t">${esc(loyal.name)}: ${loyal.c} nights, ${lt.w} win${lt.w === 1 ? '' : 's'} in ${lg}</div><div class="s">Turned up more than anyone. The results didn't follow. Still turns up. Legend.</div></div></div>` : ''}`)); }
+  { const V = wrValues(D), top = D.valOrder.slice(0, 8), tot = D.valOrder.reduce((a, n) => a + V[n].v, 0);
+    if (top.length >= 5) s.push(wrS('Transfer market', 'linear-gradient(165deg,#f7971e,#b3541e 55%,#2b1100)', `<h2>Most valuable players</h2><div class="money">${wrLb(top.map(n => ({ n, v: V[n].v })), V[top[0]].v, r => wrMoney(r.v), true)}</div>
+      <div class="row2"><div class="card2"><span class="k">Whole squad</span><span class="t">${wrMoney(tot)}</span><span class="s">${D.att.length} players, valued by the group.</span></div><div class="card2"><span class="k">How it's priced</span><span class="s">Your card, nights played, match ratings, wins and man of the match.</span></div></div>
+      <div class="line">Where are you? Your price is coming up.</div>`, { gap: 14 })); }
   const nb = D.newbies;
   if (nb.length) s.push(wrS('Fresh blood', 'linear-gradient(165deg,#5ee7a0,#00695c 60%,#002a24)', `<h2>New this year</h2><div style="display:flex;align-items:baseline;gap:12px"><p class="mega cu">${nb.length}</p><div class="sub">new face${nb.length === 1 ? '' : 's'}</div></div>
     ${wrLb(nb.slice(0, 7).map(x => ({ n: x.name, v: x.c })), N, null, true)}<div class="line"><b>${esc(nb[0].name)}</b> played ${nb[0].c} nights in year one. Most of us didn't manage that in three.</div>`));
@@ -3669,16 +3693,22 @@ function wrMine(D, name) {
   const N = D.S.length, p = D.P[name]; if (!p) return { slides: [], share: null };
   const ap = ALL_PLAYERS.find(q => q.name === name), t = D.T[name] || { w: 0, d: 0, l: 0, gf: 0, ga: 0, bib: { black: [0,0,0], white: [0,0,0], red: [0,0,0] }, r: [], motm: 0, games: [] };
   const pl = (RATINGS && RATINGS.players && RATINGS.players[name]) || {}, lit = D.S.map(x => !!ap.attendance[x.i]), pct = Math.round(100 * p.c / N), topPct = Math.max(1, Math.round(100 * p.rank / D.att.length));
-  const s = [], locked = typeof selfLocked === 'function' && selfLocked(ap);
+  const s = [], locked = typeof selfLocked === 'function' && selfLocked(ap), low = topPct > 50, pl_ = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  /* who you shared the most nights with (everyone has this) */
+  const shared = D.att.filter(x => x.name !== name).map(x => { const q = ALL_PLAYERS.find(y => y.name === x.name); return { n: x.name, c: D.S.reduce((a, sx) => a + (ap.attendance[sx.i] && q.attendance[sx.i] ? 1 : 0), 0) }; }).filter(x => x.c).sort((a, b) => b.c - a.c || a.n.localeCompare(b.n));
+  const mAct = p.months.filter(Boolean).length;
+  /* bottom half for attendance: no rank, no tiny percentages, just what they did */
   s.push(wrS('Your year', 'linear-gradient(165deg,#ff5f6d,#c2185b 55%,#2a0418)', `<h2>${esc(name)}, you played</h2><div style="display:flex;align-items:flex-end;gap:12px"><p class="mega cu">${p.c}</p><div class="sub" style="padding-bottom:6px">of ${N}<br>nights</div></div>
-    <div class="dots me">${lit.map((o, k) => `<i class="${o ? '' : 'off'}" style="--i:${k}"></i>`).join('')}</div>${wrChips([['#' + p.rank, `of ${D.att.length} players`], [pct + '%', 'of all nights'], [p.best, `week${p.best === 1 ? '' : 's'} in a row, best run`]])}
-    <div class="line">${p.rank === 1 ? 'Nobody turned up more. Nobody.' : p.rank <= 3 ? `Only ${p.rank - 1} ${p.rank === 2 ? 'person' : 'people'} turned up more. Top ${topPct}% of the group.` : topPct <= 50 ? `Top ${topPct}% for turning up.` : `${p.c} nights. Every one of them counted.`}</div>`));
+    <div class="dots me">${lit.map((o, k) => `<i class="${o ? '' : 'off'}" style="--i:${k}"></i>`).join('')}</div>${wrChips(low ? [[shared.length, 'different teammates'], [mAct, `month${mAct === 1 ? '' : 's'} on the pitch`], [p.first.replace(/^\w+ /, ''), 'first night']] : [['#' + p.rank, `of ${D.att.length} players`], [pct + '%', 'of all nights'], [p.best, `week${p.best === 1 ? '' : 's'} in a row, best run`]])}
+    <div class="line">${p.rank === 1 ? 'Nobody turned up more. Nobody.' : p.rank <= 3 ? `Only ${p.rank - 1} ${p.rank === 2 ? 'person' : 'people'} turned up more. Top ${topPct}% of the group.` : !low ? `Top ${topPct}% for turning up.` : `${pl_(p.c, 'night')}. Every one of them counted.`}</div>`));
   const mx = Math.max(...p.months), fav = p.months.indexOf(mx); let gap = 0, g0 = 0, seen = false; lit.forEach(o => { if (o) { seen = true; g0 = 0; } else if (seen) { g0++; gap = Math.max(gap, g0); } });
   s.push(wrS('Your calendar', 'linear-gradient(165deg,#00d2ff,#3a47d5 60%,#0b0f3a)', `<h2>Your nights, month by month</h2><div class="cols">${p.months.map((v, i) => `<div class="c"><b>${v || ''}</b><i class="${i === fav ? '' : 'dim'}" style="--h:${v ? Math.max(6, 150 * v / mx) : 2}px;--i:${i}"></i><em>${D.MON[i][0]}</em></div>`).join('')}</div>
-    <div class="row2"><div class="card2"><span class="k">Your month</span><span class="t">${WR_MONL[fav]}</span><span class="s">${mx} night${mx === 1 ? '' : 's'}. Couldn't keep you away.</span></div><div class="card2"><span class="k">Longest gap</span><span class="t">${gap ? `${gap} night${gap === 1 ? '' : 's'}` : 'None'}</span><span class="s">${gap ? 'in a row without you. We noticed.' : 'Never missed two in a row.'}</span></div></div>
+    <div class="row2"><div class="card2"><span class="k">Your month</span><span class="t">${WR_MONL[fav]}</span><span class="s">${mx >= 3 ? `${mx} nights. Couldn't keep you away.` : `${pl_(mx, 'night')}. Where it all happened.`}</span></div>${p.c < 5
+      ? `<div class="card2"><span class="k">Nights played</span><span class="t">${p.c}</span><span class="s">More of these in 2027.</span></div>`
+      : `<div class="card2"><span class="k">Longest break</span><span class="t">${gap > 1 ? `${gap} nights` : 'None'}</span><span class="s">${gap <= 1 ? 'Never missed two in a row.' : gap >= 10 ? 'The door is always open.' : 'Short and sweet.'}</span></div>`}</div>
     <div class="row2"><div class="card2"><span class="k">First night</span><span class="t">${p.first}</span></div><div class="card2"><span class="k">Most recent</span><span class="t">${p.last}</span></div></div>`));
   const g = t.w + t.d + t.l, wr = g ? Math.round(100 * t.w / g) : 0, rankW = D.winPct.findIndex(x => x.n === name), bibRow = k => { const b = t.bib[k]; return b[0] + b[1] + b[2] ? `${b[0]}W ${b[1]}D ${b[2]}L` : '—'; };
-  if (g >= 2) s.push(wrS('Your results', WR_BW, `<h2 style="color:#111">Since October · ${g} games</h2><div class="vs"><div class="side" style="background:#fff;color:#111"><b class="cu">${t.w}</b><span>won</span></div><div style="font-weight:900;color:#888">${t.d ? t.d + ' D' : '–'}</div><div class="side" style="background:#111;color:#fff;border:1px solid #333"><b class="cu">${t.l}</b><span>lost</span></div></div>
+  if (g >= 3) s.push(wrS('Your results', WR_BW, `<h2 style="color:#111">Since October · ${g} games</h2><div class="vs"><div class="side" style="background:#fff;color:#111"><b class="cu">${t.w}</b><span>won</span></div><div style="font-weight:900;color:#888">${t.d ? t.d + ' D' : '–'}</div><div class="side" style="background:#111;color:#fff;border:1px solid #333"><b class="cu">${t.l}</b><span>lost</span></div></div>
     ${wrChips([[wr + '%', 'win rate' + (rankW >= 0 ? ` · #${rankW + 1} in the group` : ''), 'background:#1c1c1c'], [(t.gf / g).toFixed(1), 'goals for your team a night', 'background:#1c1c1c'], [(t.ga / g).toFixed(1), 'against', 'background:#1c1c1c']])}
     <div><div class="tiny" style="margin-bottom:8px">EVERY GAME · YOUR COLOUR</div><div class="strip">${t.games.slice(-14).map((x, k) => `<div class="${x.res}" style="background:${x.k === 'white' ? '#fff;color:#111' : x.k === 'black' ? '#000;color:#fff;border:1px solid #444' : '#d6223a;color:#fff'};--i:${k}">${x.res === 'w' ? 'W' : x.res === 'd' ? 'D' : 'L'}<em>${wrFds(x.d)}</em></div>`).join('')}</div></div>
     <div class="row2"><div class="card2" style="background:#fff;color:#111"><span class="k">In white</span><span class="t">${bibRow('white')}</span></div><div class="card2" style="background:#000;border:1px solid #333"><span class="k">In black</span><span class="t">${bibRow('black')}</span></div></div>
@@ -3691,7 +3721,6 @@ function wrMine(D, name) {
     <div class="row2"><div class="card2"><span class="k">Best night</span><span class="t">${best.v} · ${wrFds(best.d)}</span></div><div class="card2"><span class="k">Man of the match</span><span class="t">${t.motm ? `${t.motm}× ★` : 'Not yet'}</span><span class="s">${t.motm ? 'Gold bar' + (t.motm > 1 ? 's' : '') + ' above. Framed.' : 'Next year.'}</span></div></div>
     ${style ? `<div class="card2 rater"><div><span class="k">You as a rater</span><div class="t">${style[0]}</div><div class="s">${style[1]} ${me.given} ratings given. Only you see this.</div></div><b>${(me.off > 0 ? '+' : '') + me.off.toFixed(1)}</b></div>` : ''}`, { gap: 14 }));
   /* your people: who you shared the most nights with all year (everyone has this), then the game-based ones where there's enough to say */
-  const shared = D.att.filter(x => x.name !== name).map(x => { const q = ALL_PLAYERS.find(y => y.name === x.name); return { n: x.name, c: D.S.reduce((a, sx) => a + (ap.attendance[sx.i] && q.attendance[sx.i] ? 1 : 0), 0) }; }).filter(x => x.c).sort((a, b) => b.c - a.c || a.n.localeCompare(b.n));
   const mates = D.pairs.filter(d => d.a === name || d.b === name).map(d => ({ n: d.a === name ? d.b : d.a, g: d.n, w: d.w }));
   const bestp = mates.filter(m => m.g >= 3 && m.w >= 2).sort((a, b) => b.w / b.g - a.w / a.g || b.w - a.w)[0];
   const nem = Object.entries(D.vs).filter(([k]) => k.split('>')[0] === name).map(([k, v]) => ({ n: k.split('>')[1], v })).filter(x => x.v >= 2).sort((a, b) => b.v - a.v || a.n.localeCompare(b.n))[0];
@@ -3708,11 +3737,24 @@ function wrMine(D, name) {
       <div class="lb tall">${tr.map(([k, v], i) => `<div class="r" style="grid-template-columns:1fr 52px;--i:${i}"><div class="bar"><i style="--w:${100 * v / tmax}%"></i><span>${k[0] + k.slice(1).toLowerCase()}</span></div><span class="v">${tpct(v)}%</span></div>`).join('')}</div>
       <div class="line">Share of the votes on your card that picked each trait.${trRank >= 0 && trRank < 3 ? ` Group-wide, that's the ${['most', '2nd most', '3rd most'][trRank]} common trait.` : ' Rare. Not many get that one.'}</div>`)); }
   if (!locked && pl.stats) s.push(wrS('Your card', 'linear-gradient(165deg,#ffe259,#e0a100 55%,#3d2600)', `<h2>Your 2026 card</h2><div class="wr-card">${cardHtml(ap, pl.stats, { meta: `<span>Rated by the lads</span><span>2026</span>` })}</div>`));
+  const V = wrValues(D)[name], mf = [];
+  mf.push(['Talent', V.rated ? `card rated ${V.q} by the lads` : 'still being scouted']);
+  mf.push(['Availability', `${pl_(p.c, 'night')} in 2026`]);
+  if (V.f.form !== 1) mf.push(['Form', `${V.ravg.toFixed(1)} average rating`]);
+  if (V.g >= 4 && V.w / V.g >= 0.5) mf.push(['Results', `won ${Math.round(100 * V.w / V.g)}% of your games`]);
+  if (V.motm) mf.push(['Big moments', `${V.motm}× man of the match`]);
+  s.push(wrS('Your market value', 'linear-gradient(165deg,#f7971e,#b3541e 55%,#2b1100)', `<h2>The group values you at</h2><p class="mv cu">${wrMoney(V.v)}</p>
+    <div class="sub">${wrValLine(V.v, V.rank)}</div>${V.rank <= 10 ? `<span class="pill">#${V.rank} most valuable in the group</span>` : ''}
+    <div class="mvf">${mf.map(([k, t]) => `<div><b>${k}</b><span>${t}</span></div>`).join('')}</div>
+    <div class="line" style="font-size:15px">${p.c < 20 ? 'Every night you play pushes the price up. More in 2027.' : V.f.form < 1 ? 'A few big nights and this goes through the roof.' : 'Clubs are watching.'}</div>`, { gap: 14 }));
+  const winTxt = g >= 3 && wr >= 50 ? `, and won ${wr}% of your games` : '';
   s.push(wrS('Your 2026 label', 'linear-gradient(165deg,#ff3cac,#784ba0 50%,#2b86c5)', `<span class="pill">You are</span><div class="wlabel">${esc(pers[0]).replace('The ', 'The<br>')}</div><div class="sub">${pers[1]}</div>
-    <div class="card2"><span class="k">Why</span><span class="s" style="font-size:13px">${tr.length ? `Your top voted trait is <b>${tr[0][0].toLowerCase()}</b>, you` : 'You'} made ${p.c} of ${N} nights${g ? `, and won ${wr}% of your games` : ''}.</span></div>`));
-  const share = { name, label: pers[0], stats: [[p.c, 'nights'], ['#' + p.rank, 'attendance'], [ravg ? ravg.toFixed(1) : (g ? wr + '%' : p.best), ravg ? 'avg rating' : g ? 'win rate' : 'best run'], [g ? `${t.w}-${t.d}-${t.l}` : pct + '%', g ? 'W-D-L' : 'of nights'], [t.motm || 0, 'MOTM'], [p.best, 'best run']] };
-  if (!ravg && !g) share.stats.splice(4, 2, [mx, 'in ' + WR_MONL[fav]], [shared.length, 'teammates']);
-  s.push(wrS('Share', '#151517', `<div class="shc">${wrAv(name, 'width:96px;height:96px;border:3px solid #ffd34d;font-size:26px')}<div class="nm">${esc(name)}</div><span class="pill gold">${esc(pers[0])}</span><div style="width:100%;margin-top:6px">${wrChips(share.stats)}</div><div class="tiny">wednesday910.vercel.app · 2026 Wrapped</div></div>
+    <div class="card2"><span class="k">Why</span><span class="s" style="font-size:13px">${tr.length ? `Your top voted trait is <b>${tr[0][0].toLowerCase()}</b>, you` : 'You'} made ${p.c} of ${N} nights${winTxt}.</span></div>`));
+  /* share card: the price is the headline, then only stats that flatter */
+  const cand = [[p.c, p.c === 1 ? 'night' : 'nights'], !low && ['#' + p.rank, 'attendance'], ravg && rs.length >= 2 && [ravg.toFixed(1), 'avg rating'], g >= 3 && [`${t.w}-${t.d}-${t.l}`, 'W-D-L'], t.motm && [t.motm, 'MOTM'], p.best >= 3 && [p.best, 'best run'],
+    [shared.length, 'teammates'], [mAct, mAct === 1 ? 'month' : 'months'], mx >= 2 && [mx, 'in ' + WR_MONL[fav]]].filter(Boolean);
+  const share = { name, label: pers[0], value: wrMoney(V.v), stats: cand.slice(0, cand.length >= 6 ? 6 : 3) };
+  s.push(wrS('Share', '#151517', `<div class="shc">${wrAv(name, 'width:96px;height:96px;border:3px solid #ffd34d;font-size:26px')}<div class="nm">${esc(name)}</div><span class="pill gold">${esc(pers[0])}</span><div><div class="val">${share.value}</div><div class="valk">MARKET VALUE</div></div><div style="width:100%;margin-top:6px">${wrChips(share.stats)}</div><div class="tiny">wednesday910.vercel.app · 2026 Wrapped</div></div>
     <button class="wr-share" onclick="event.stopPropagation();wrShare()">Share my Wrapped</button><button class="wr-again" onclick="event.stopPropagation();wrGo(0)">Watch again</button>`));
   return { slides: s, share };
 }
@@ -3791,8 +3833,10 @@ async function wrShare() {
   x.strokeStyle = '#ffd34d'; x.lineWidth = 10; x.beginPath(); x.arc(cx, cy, R + 5, 0, Math.PI * 2); x.stroke();
   x.fillStyle = '#fff'; x.font = `900 92px ${F}`; x.fillText(sh.name, cx, 830);
   x.font = `900 40px ${F}`; const lw = x.measureText(sh.label.toUpperCase()).width + 70; x.fillStyle = '#ffd34d'; rr(cx - lw / 2, 870, lw, 76, 38); x.fill(); x.fillStyle = '#111'; x.fillText(sh.label.toUpperCase(), cx, 922);
-  sh.stats.forEach(([v, l], i) => { const c = i % 3, r = Math.floor(i / 3), bx = 150 + c * 265, by = 1010 + r * 250; x.fillStyle = 'rgba(255,255,255,.08)'; rr(bx, by, 245, 220, 34); x.fill();
-    x.fillStyle = '#fff'; x.font = `900 ${String(v).length > 5 ? 62 : 80}px ${F}`; x.fillText(String(v), bx + 122, by + 120); x.font = `600 32px ${F}`; x.globalAlpha = 0.75; x.fillText(l, bx + 122, by + 175); x.globalAlpha = 1; });
+  x.fillStyle = '#fff'; x.font = `900 130px ${F}`; x.fillText(sh.value, cx, 1100); x.font = `800 30px ${F}`; x.globalAlpha = 0.7; x.fillText('MARKET VALUE', cx, 1150); x.globalAlpha = 1;
+  const top0 = sh.stats.length > 3 ? 1190 : 1260;
+  sh.stats.forEach(([v, l], i) => { const c = i % 3, r = Math.floor(i / 3), bx = 150 + c * 265, by = top0 + r * 200; x.fillStyle = 'rgba(255,255,255,.08)'; rr(bx, by, 245, 180, 30); x.fill();
+    x.fillStyle = '#fff'; x.font = `900 ${String(v).length > 5 ? 56 : 70}px ${F}`; x.fillText(String(v), bx + 122, by + 98); x.font = `600 30px ${F}`; x.globalAlpha = 0.75; x.fillText(l, bx + 122, by + 148); x.globalAlpha = 1; });
   x.font = `700 34px ${F}`; x.globalAlpha = 0.8; x.fillText('wednesday910.vercel.app', cx, 1680); x.globalAlpha = 1;
   const blob = await new Promise(r => cv.toBlob(r, 'image/png')); const file = new File([blob], 'wednesday-910-wrapped-2026.png', { type: 'image/png' });
   try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text: 'My 2026 on the pitch · Wednesday 9–10 Wrapped' }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
