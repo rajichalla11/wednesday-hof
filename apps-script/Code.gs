@@ -703,7 +703,8 @@ function wrView_(body) {
 }
 /** 2026 Wrapped share links: one random code per person, so a link can't be guessed from a name. */
 function wrLink_(body) {
-  const me = voterName_(body.t); if (!me) return { ok: false, error: 'Find your card first.' };
+  let me = voterName_(body.t); if (!me) return { ok: false, error: 'Find your card first.' };
+  if (body.name && isAdmin_(me)) { const want = String(body.name).trim().toLowerCase(), p = players_().filter(function (x) { return x.name.toLowerCase() === want; })[0]; if (!p) return { ok: false, error: 'No player called that.' }; me = p.name; }   // admin: a link for anyone
   const hit = (ss_().getSheetByName('WrappedLinks') ? tab_('WrappedLinks') : []).filter(function (r) { return String(r[1]).toLowerCase() === me.toLowerCase(); })[0];
   if (hit) return { ok: true, code: String(hit[0]) };
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
@@ -998,7 +999,7 @@ function myAwards_(t) {
 function awardsPublic_() {
   const rows = ss_().getSheetByName('Awards') ? tab_('Awards') : [], ballots = {}; rows.forEach(function (r) { ballots[r[1]] = 1; });
   const out = { keys: AWARDS_, closes: AWARDS_CLOSE_, open: awardsOpen_(), voters: Object.keys(ballots).length };
-  if (Date.now() >= new Date(AWARDS_PUBLIC_).getTime()) out.results = awardsTally_(rows);   // nobody sees winners before the night
+  if (Date.now() >= new Date(AWARDS_PUBLIC_).getTime()) { const r = awardsTally_(rows); Object.keys(r).forEach(function (k) { delete r[k].real; }); out.results = r; }   // nobody sees winners before the night
   return out;
 }
 /** One trophy per player. Winners are settled strongest-first: of the awards still open, the one whose leader has the biggest
@@ -1018,10 +1019,19 @@ function awardsTally_(rows) {
     if (!best) break;
     winner[best] = bestN; won[bestN] = best; left.splice(left.indexOf(best), 1);
   }
+  /* One trophy each, kept quiet: someone who won another trophy still shows up here, but never above this award's winner.
+     If they actually out-polled the winner, they're shown just under the winner's share (Raji's call). */
   const out = {};
   AWARDS_.forEach(function (k) { const others = {}; Object.keys(won).forEach(function (n) { if (won[n] !== k) others[n] = 1; });
-    out[k] = { votes: votes[k], top: rank(k, others).slice(0, 3).map(function (n) { return { name: n, n: cnt[k][n], pct: votes[k] ? Math.round(100 * cnt[k][n] / votes[k]) : 0 }; }),
-               movedUp: Object.keys(cnt[k]).filter(function (n) { return others[n] && cnt[k][n] > ((cnt[k][winner[k]]) || 0); }) }; });   // who out-polled the winner here but took another trophy
+    const v = votes[k], pc = function (n) { return v ? Math.round(100 * cnt[k][n] / v) : 0; }, w = winner[k];
+    const real = Object.keys(cnt[k]).sort(function (a, b) { return cnt[k][b] - cnt[k][a] || a.localeCompare(b); });
+    let shown = [];
+    if (w) { const wp = pc(w); let dip = 1;
+      shown = real.filter(function (n) { return n !== w; }).map(function (n) { let p = pc(n); if (p >= wp) { p = Math.max(1, wp - dip); dip += 2; return { name: n, pct: p, n: Math.min(cnt[k][w] - 1, Math.floor(p * v / 100)) }; } return { name: n, pct: p, n: cnt[k][n] }; });
+      shown.sort(function (a, b) { return b.pct - a.pct || a.name.localeCompare(b.name); });
+      shown.unshift({ name: w, pct: wp, n: cnt[k][w] }); }
+    out[k] = { votes: v, top: shown.slice(0, 3).map(function (x) { return { name: x.name, n: Math.max(0, x.n), pct: x.pct }; }),
+               real: real.slice(0, 5).map(function (n) { return { name: n, n: cnt[k][n], pct: pc(n), won: won[n] || '' }; }) }; });
   return out;
 }
 /** Editor only: wipe every awards ballot (used once before launch, to drop votes cast while the vote was briefly visible). */
