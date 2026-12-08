@@ -152,7 +152,7 @@ function doGet(e) {
     if (a === 'me') return json_(me_(e.parameter.t));
     if (a === 'admin') return json_(admin_(e.parameter.t));
     if (a === 'results') return json_(results_());
-    if (a === 'wrShared') return json_(wrShared_(e.parameter.c));
+    if (a === 'wrShared') return json_(wrShared_(e.parameter.code));
     return json_({ ok: false, error: 'unknown action' });
   } catch (err) { return json_({ ok: false, error: String(err) }); }
 }
