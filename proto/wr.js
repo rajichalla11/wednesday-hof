@@ -102,7 +102,7 @@ function wrGroupSlides(D) {
   const res = RATINGS && RATINGS.awards && RATINGS.awards.results;
   if (res && AWARDS.some(a => res[a.k] && res[a.k].top && res[a.k].top[0])) {
     s.push(wrS('The 2026 Awards', 'linear-gradient(165deg,#2a2140,#120d1f)', `<h2>The 2026 Awards · your winners</h2><div class="awg">${AWARDS.filter(a => res[a.k] && res[a.k].top && res[a.k].top[0]).map((a, i) => { const w = res[a.k].top[0];
-      return `<div class="aw1" style="--a:${a.c};--i:${i}${a.k === 'poty' ? ';grid-column:span 2' : ''}">${awArt(a, 'wr')}<div><span class="k">${esc(a.t)}</span><span class="t">${esc(w.name)}</span><span class="s">${w.pct}% of the vote</span></div>${wrAv(w.name)}</div>`; }).join('')}</div>
+      return `<div class="aw1 ${a.k}" style="--a:${a.c};--i:${i}">${awArt(a, 'wr')}<div class="aw1-t"><span class="k">${esc(a.t)}</span><span class="t">${esc(w.name)}</span></div><span class="s">${w.pct}%</span>${wrAv(w.name)}</div>`; }).join('')}</div>
       <div class="tiny">Voted by ${RATINGS.awards.voters} of you. One trophy each.</div>`));
   } else s.push(wrS('The 2026 Awards', 'linear-gradient(165deg,#1d1d1f,#3a3a3c)', `<h2>Seven trophies</h2><div class="big">Voted by ${(RATINGS && RATINGS.awards && RATINGS.awards.voters) || 'all'} of you.</div>
     <div class="row2">${AWARDS.map((a, i) => `<div class="card2" style="${i === AWARDS.length - 1 && AWARDS.length % 2 ? 'grid-column:span 2' : ''}">${awArt(a, 'wr')}<span class="t" style="font-size:15px">${esc(a.t)}</span><span class="s">Revealed at the drinks</span></div>`).join('')}</div>`));
@@ -259,5 +259,7 @@ function maybeWrappedPop() {
   try { if (localStorage.getItem('w910_wr_seen')) return; } catch (_) { return; }
   let tries = 0;
   const go = () => { if (document.querySelector('.overlay.open')) { if (++tries < 60) setTimeout(go, 1500); return; } try { if (localStorage.getItem('w910_wr_seen')) return; } catch (_) {} openWrapped(); };
-  setTimeout(go, 900);
+  wrWhenReady(() => setTimeout(go, 600));
 }
+/* after the opening animation, once the data is in */
+function wrWhenReady(fn, n = 0) { if (!document.getElementById('splash') && RATINGS && SESSIONS.length) return fn(); if (n < 80) setTimeout(() => wrWhenReady(fn, n + 1), 400); }
