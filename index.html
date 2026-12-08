@@ -3604,7 +3604,7 @@ function wrData() {
 }
 const wrDay = s => s && s.date ? s.date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : (s ? s.label : '');
 /* Market value, as per the group: talent (the card the lads voted), availability (2026 nights), form (match ratings), results and big moments */
-const wrMoney = v => '€' + (v >= 10 ? Math.round(v) : v.toFixed(1)) + 'm';
+const wrMoney = v => '€' + (v >= 10 ? Math.round(v) : v.toFixed(1).replace(/\.0$/, '')) + 'm';
 function wrValues(D) {
   if (D.vals) return D.vals;
   const out = {};
@@ -3751,7 +3751,7 @@ function wrMine(D, name) {
   s.push(wrS('Your 2026 label', 'linear-gradient(165deg,#ff3cac,#784ba0 50%,#2b86c5)', `<span class="pill">You are</span><div class="wlabel">${esc(pers[0]).replace('The ', 'The<br>')}</div><div class="sub">${pers[1]}</div>
     <div class="card2"><span class="k">Why</span><span class="s" style="font-size:13px">${tr.length ? `Your top voted trait is <b>${tr[0][0].toLowerCase()}</b>, you` : 'You'} made ${p.c} of ${N} nights${winTxt}.</span></div>`));
   /* share card: the price is the headline, then only stats that flatter */
-  const cand = [[p.c, p.c === 1 ? 'night' : 'nights'], !low && ['#' + p.rank, 'attendance'], ravg && rs.length >= 2 && [ravg.toFixed(1), 'avg rating'], g >= 3 && [`${t.w}-${t.d}-${t.l}`, 'W-D-L'], t.motm && [t.motm, 'MOTM'], p.best >= 3 && [p.best, 'best run'],
+  const cand = [[p.c, p.c === 1 ? 'night' : 'nights'], p.rank <= 10 && ['#' + p.rank, 'attendance'], ravg && rs.length >= 2 && [ravg.toFixed(1), 'avg rating'], g >= 3 && t.w >= t.l && [`${t.w}-${t.d}-${t.l}`, 'W-D-L'], t.motm && [t.motm, 'MOTM'], p.best >= 3 && [p.best, 'best run'],
     [shared.length, 'teammates'], [mAct, mAct === 1 ? 'month' : 'months'], mx >= 2 && [mx, 'in ' + WR_MONL[fav]]].filter(Boolean);
   const share = { name, label: pers[0], value: wrMoney(V.v), stats: cand.slice(0, cand.length >= 6 ? 6 : 3) };
   s.push(wrS('Share', '#151517', `<div class="shc">${wrAv(name, 'width:96px;height:96px;border:3px solid #ffd34d;font-size:26px')}<div class="nm">${esc(name)}</div><span class="pill gold">${esc(pers[0])}</span><div><div class="val">${share.value}</div><div class="valk">MARKET VALUE</div></div><div style="width:100%;margin-top:6px">${wrChips(share.stats)}</div><div class="tiny">wednesday910.vercel.app · 2026 Wrapped</div></div>
@@ -3773,6 +3773,7 @@ function openWrapped(as) {
     <div class="line">${name ? "You didn't play a night in 2026. Come down in 2027 and you'll be in next year's." : 'Claim your card to see your own 2026: your nights, your people, your ratings and your label.'}</div>
     ${name ? '' : `<button class="wr-share" onclick="event.stopPropagation();closeWrapped();openClaim()">Find your card</button>`}`), { who: '2026 Wrapped', story: 'm' }));
   if (!slides.length) return;
+  if (WR) clearTimeout(WR.timer);
   WR = { slides, share: mine.share, i: 0, t0: 0, left: WR_SLIDE_MS, paused: false, timer: null };
   let ov = document.getElementById('wr-ov');
   if (!ov) { ov = document.createElement('div'); ov.id = 'wr-ov'; ov.className = 'overlay'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', '2026 Wrapped'); document.body.appendChild(ov);
