@@ -3886,6 +3886,7 @@ async function wrGuestBoot() {
   if (!r || !r.ok || !r.name) { WR_CODE_DONE = 'bad'; return; }
   wrWhenReady(() => openWrapped(null, r.name));
 }
+if (WR_CODE) setTimeout(wrGuestBoot, 0);   // share links open for anyone, signed in or not
 async function wrLink(btn) {
   if (!TOKEN) return; const was = btn.textContent; btn.textContent = 'Making your link…';
   let r; try { r = await api(null, { action: 'wrLink', t: TOKEN }); } catch (e) { r = { ok: false, error: e.message }; }
