@@ -3611,10 +3611,10 @@ function wrValues(D) {
   for (const a of D.att) { const name = a.name, pl = (RATINGS && RATINGS.players && RATINGS.players[name]) || {}, p = D.P[name], t = D.T[name] || { w: 0, d: 0, l: 0, r: [], motm: 0 };
     const st = pl.stats && STAT_KEYS.every(k => typeof pl.stats[k] === 'number'), q = st ? STAT_KEYS.reduce((x, k) => x + pl.stats[k], 0) / 6 : 64;
     const g = t.w + t.d + t.l, ravg = t.r.length ? t.r.reduce((x, r) => x + r.v, 0) / t.r.length : 0;
-    const f = { talent: Math.pow(1.07, q - 60), avail: 0.4 + 0.6 * Math.min(1, p.c / 20), ever: 1 + 0.01 * Math.min(30, Math.max(0, p.c - 20)),   /* 20 nights is full price, every night beyond adds 1% (up to +30%) */ run: 1 + 0.02 * Math.min(15, Math.max(0, p.best - 3)), form: t.r.length >= 2 ? 1 + 0.15 * Math.max(0, ravg - 7) : 1, wins: g >= 8 ? 1 + 0.3 * (t.w / g - 0.5) : g >= 4 ? 1 + 0.3 * Math.max(0, t.w / g - 0.5) : 1,   /* a losing record only costs you over 8+ games */ motm: 1 + 0.08 * Math.min(4, t.motm) };
+    const f = { talent: Math.pow(1.07, q - 60), avail: 0.4 + 0.6 * Math.min(1, p.c / 20), ever: 1 + 0.03 * Math.min(10, Math.max(0, p.c - 20)),   /* 20 nights is full price, every night beyond adds 3%, maxed at 30 nights (+30%) so regulars catch up */ run: 1 + 0.02 * Math.min(15, Math.max(0, p.best - 3)), form: t.r.length >= 2 ? 1 + 0.15 * Math.max(0, ravg - 7) : 1, wins: g >= 8 ? 1 + 0.3 * (t.w / g - 0.5) : g >= 4 ? 1 + 0.3 * Math.max(0, t.w / g - 0.5) : 1,   /* a losing record only costs you over 8+ games */ motm: 1 + 0.08 * Math.min(4, t.motm) };
     out[name] = { raw: f.talent * f.avail * f.ever * f.run * f.form * f.wins * f.motm, best: p.best, q: Math.round(q), rated: st, ravg, g, w: t.w, motm: t.motm, c: p.c, f }; }
   /* scaled to the group, then prices flatten above €70m so the very top can never pass €100m */
-  const k = 120 / Math.max(...Object.values(out).map(x => x.raw)), KNEE = 70, flat = v => v <= KNEE ? v : KNEE + (100 - KNEE) * (1 - Math.exp(-(v - KNEE) / (100 - KNEE)));
+  const k = 140 / Math.max(...Object.values(out).map(x => x.raw)), KNEE = 70, flat = v => v <= KNEE ? v : KNEE + (100 - KNEE) * (1 - Math.exp(-(v - KNEE) / (100 - KNEE)));
   for (const x of Object.values(out)) { x.base = x.f.talent * k; const pre = x.raw * k, v = Math.max(1, flat(pre)); x.plat = flat(pre) / pre; x.v = v >= 10 ? Math.round(v) : Math.round(v * 10) / 10; }
   const order = Object.keys(out).sort((a, b) => out[b].v - out[a].v || a.localeCompare(b)); order.forEach((n, i) => out[n].rank = i + 1);
   D.vals = out; D.valOrder = order; return out;
@@ -3738,7 +3738,7 @@ function wrMine(D, name) {
   const V = wrValues(D)[name], pc = x => `${x >= 1 ? '+' : '−'}${Math.abs(Math.round(100 * (x - 1)))}%`, mf = [];
   mf.push(['Talent', V.rated ? `your card, rated ${V.q} by the lads` : 'no card yet, scouted at 64', wrMoney(V.base >= 10 ? Math.round(V.base) : Math.round(V.base * 10) / 10)]);
   const av = V.f.avail * V.f.ever;
-  mf.push(['Availability', p.c > 20 ? `${p.c} nights · ${p.c - 20} beyond full price` : p.c === 20 ? '20 nights · full price' : `${pl_(p.c, 'night')} · full price at 20`, '×' + (Math.round(av * 100) / 100)]);
+  mf.push(['Availability', p.c >= 30 ? `${p.c} nights · max bonus` : p.c > 20 ? `${p.c} nights · ${p.c - 20} beyond full price` : p.c === 20 ? '20 nights · full price' : `${pl_(p.c, 'night')} · full price at 20`, '×' + (Math.round(av * 100) / 100)]);
   if (V.f.run > 1.005) mf.push(['Consistency', `${V.best} weeks in a row`, pc(V.f.run)]);
   if (V.f.form > 1.005) mf.push(['Form', `${V.ravg.toFixed(1)} average rating`, pc(V.f.form)]);
   if (Math.abs(V.f.wins - 1) > 0.005) mf.push(['Results', `won ${V.w} of ${V.g} games`, pc(V.f.wins)]);
@@ -3747,7 +3747,7 @@ function wrMine(D, name) {
   s.push(wrS('Your market value', 'linear-gradient(165deg,#f7971e,#b3541e 55%,#2b1100)', `<h2>The group values you at</h2><p class="mv cu">${wrMoney(V.v)}</p>
     <div class="sub">${wrValLine(V.v)}</div>
     <div><div class="tiny" style="margin-bottom:8px">HOW YOUR PRICE IS WORKED OUT</div><div class="mvf">${mf.map(([k, t, x]) => `<div><span class="mk"><b>${k}</b><em>${t}</em></span><strong>${x}</strong></div>`).join('')}</div></div>
-    <div class="tiny" style="line-height:1.45;text-transform:none;letter-spacing:0">Your card sets the base price. 20 nights is full price, and every night beyond adds 1%. A run of 4+ weeks adds 2% a week. Ratings above 7, winning over half your games and man of the match add on top. Over 8+ games, a losing record takes a little off. Above €70m every extra is worth less.</div>
+    <div class="tiny" style="line-height:1.45;text-transform:none;letter-spacing:0">Your card sets the base price. 20 nights is full price, and every night beyond adds 3%, up to +30% at 30 nights. A run of 4+ weeks adds 2% a week. Ratings above 7, winning over half your games and man of the match add on top. Over 8+ games, a losing record takes a little off. Above €70m every extra is worth less.</div>
     ${mf.length <= 4 ? `<div class="line" style="font-size:15px">${p.c < 20 ? 'Every night you play pushes the price up. More in 2027.' : 'Clubs are watching.'}</div>` : ''}`, { gap: 10 }));
   const winTxt = g >= 3 && wr >= 50 ? `, and won ${wr}% of your games` : '';
   s.push(wrS('Your 2026 label', 'linear-gradient(165deg,#ff3cac,#784ba0 50%,#2b86c5)', `<span class="pill">You are</span><div class="wlabel">${esc(pers[0]).replace('The ', 'The<br>')}</div><div class="sub">${pers[1]}</div>
