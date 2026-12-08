@@ -3879,7 +3879,7 @@ const WR_CODE = (location.search.match(/[?&]w=([0-9a-f]{6,32})/i) || [])[1] || '
 let WR_CODE_DONE = false;
 async function wrGuestBoot() {
   if (!WR_CODE || WR_CODE_DONE) return; WR_CODE_DONE = true;
-  let r; try { r = await api({ a: 'wrShared', c: WR_CODE }); } catch (_) { r = null; }
+  let r; try { r = await api({ action: 'wrShared', c: WR_CODE }); } catch (_) { r = null; }
   if (!r || !r.ok || !r.name) { WR_CODE_DONE = 'bad'; return; }
   wrWhenReady(() => openWrapped(null, r.name));
 }
