@@ -1430,6 +1430,7 @@ function notifyPromoted_(date, before) {
   if (up.length) pushSafe_(up, 'promoted', "You're in for " + dayLabel_(date), 'Someone dropped out, so you moved up from standby. Kick-off ' + koLabel_(g) + '.', '/#home');
 }
 /** Timed notifications: game day (2 h before), rate the game (after), balance below zero (daytime only). */
+const WRAPPED_AT_ = '2026-12-10T00:00:00+03:00';
 function pushTick(e) {
   if (e) try { if (!cache_().get('card_rises_fresh')) cardRises_(); } catch (err) { console.error('cardRises_ ' + err); }   // the 15-min trigger only (it passes an event): slow, so never inside a player's request
   if (!props_().getProperty('push_secret') || !pushRows_().length) return;
@@ -1445,6 +1446,10 @@ function pushTick(e) {
       } else pushSafe_(gameNames_(g), 'gameday', 'Game tonight · ' + koLabel_(g), tail, '/#home');
     });
   });
+  const wrAt = new Date(WRAPPED_AT_).getTime();   // 2026 Wrapped: one notification to everyone with notifications on, as soon as it drops (this runs every 15 min)
+  if (now >= wrAt && now < wrAt + 2 * 864e5) pushOnce_('wrapped|2026', function () {
+    const names = []; pushRows_().forEach(function (r) { const n = String(r[1]); if (names.indexOf(n) < 0) names.push(n); });
+    pushSafe_(names, 'wrapped', 'Your 2026 Wrapped is here 🎁', 'The award winners, the group’s year and your own. Tap to play.', '/#wrapped', { icon: 'crest' }); });
   try { pushStrikes_(); } catch (e) { console.error('pushStrikes_ ' + e); }
   try { pushForm_(); } catch (e) { console.error('pushForm_ ' + e); }
   const L = lastGame_();
