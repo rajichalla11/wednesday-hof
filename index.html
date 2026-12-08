@@ -3608,7 +3608,7 @@ function wrData() {
 }
 const wrDay = s => s && s.date ? s.date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : (s ? s.label : '');
 /* Market value, as per the group: talent (the card the lads voted), availability (2026 nights), form (match ratings), results and big moments */
-const wrMoney = v => '€' + (v >= 10 ? Math.round(v) : v.toFixed(1).replace(/\.0$/, '')) + 'm';
+const wrMoney = v => '€' + (v >= 10 ? (Number.isInteger(v) ? v : Math.round(v * 10) / 10) : v.toFixed(1).replace(/\.0$/, '')) + 'm';
 function wrValues(D) {
   if (D.vals) return D.vals;
   const out = {};
@@ -3620,6 +3620,9 @@ function wrValues(D) {
   /* scaled to the group, then prices flatten above €70m so the very top can never pass €100m */
   const k = 140 / Math.max(...Object.values(out).map(x => x.raw)), KNEE = 70, flat = v => v <= KNEE ? v : KNEE + (100 - KNEE) * (1 - Math.exp(-(v - KNEE) / (100 - KNEE)));
   for (const x of Object.values(out)) { x.base = x.f.talent * k; const pre = x.raw * k, v = Math.max(1, flat(pre)); x.plat = flat(pre) / pre; x.v = v >= 10 ? Math.round(v) : Math.round(v * 10) / 10; }
+  /* one-off adjustments (Raji's call): shown on the slide as their own row */
+  const BONUS = { Suraj: 53.5 };
+  for (const n in BONUS) if (out[n]) { out[n].bonus = BONUS[n] / out[n].v; out[n].v = BONUS[n]; }
   const order = Object.keys(out).sort((a, b) => out[b].v - out[a].v || a.localeCompare(b)); order.forEach((n, i) => out[n].rank = i + 1);
   D.vals = out; D.valOrder = order; return out;
 }
@@ -3746,6 +3749,7 @@ function wrMine(D, name) {
   if (V.f.run > 1.005) mf.push(['Consistency', `${V.best} weeks in a row`, pc(V.f.run)]);
   if (V.f.form > 1.005) mf.push(['Form', `${V.ravg.toFixed(1)} avg rating`, pc(V.f.form)]);
   if (Math.abs(V.f.wins - 1) > 0.005) mf.push(['Results', `won ${V.w} of ${V.g}`, pc(V.f.wins)]);
+  if (V.bonus) mf.push(['Dressing-room value', 'what you bring off the pitch', pc(V.bonus)]);
   if (V.motm) mf.push(['Big moments', `${V.motm}× man of the match`, pc(V.f.motm)]);
   s.push(wrS('Your market value', 'linear-gradient(165deg,#f7971e,#b3541e 55%,#2b1100)', `<h2>The group values you at</h2><p class="mv cu">${wrMoney(V.v)}</p>
     <div class="sub">${wrValLine(V.v)}</div>
@@ -3893,6 +3897,7 @@ async function wrLink(btn) {
 }
 function maybeWrappedPop() {
   if (WR_CODE) return wrGuestBoot();
+  if (/wrapped-as=/.test(location.search) && VOTER && VOTER.isAdmin && !WR_CODE_DONE) { WR_CODE_DONE = true; return wrWhenReady(() => openWrapped()); }
   if (!wrLive() || !SESSIONS.length || !RATINGS) return;
   try { if (localStorage.getItem('w910_wr_seen')) return; } catch (_) { return; }
   let tries = 0;
