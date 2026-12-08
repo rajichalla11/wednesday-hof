@@ -3611,7 +3611,7 @@ function wrValues(D) {
   for (const a of D.att) { const name = a.name, pl = (RATINGS && RATINGS.players && RATINGS.players[name]) || {}, p = D.P[name], t = D.T[name] || { w: 0, d: 0, l: 0, r: [], motm: 0 };
     const st = pl.stats && STAT_KEYS.every(k => typeof pl.stats[k] === 'number'), q = st ? STAT_KEYS.reduce((x, k) => x + pl.stats[k], 0) / 6 : 64;
     const g = t.w + t.d + t.l, ravg = t.r.length ? t.r.reduce((x, r) => x + r.v, 0) / t.r.length : 0;
-    const f = { talent: Math.pow(1.12, q - 60), avail: 0.4 + 0.6 * Math.min(1, p.c / 35), form: t.r.length >= 2 ? 1 + 0.15 * Math.max(0, ravg - 7) : 1, wins: g >= 4 ? 1 + 0.3 * Math.max(0, t.w / g - 0.5) : 1, motm: 1 + 0.08 * Math.min(4, t.motm) };
+    const f = { talent: Math.pow(1.12, q - 60), avail: 0.4 + 0.6 * Math.min(1, p.c / 35), form: t.r.length >= 2 ? 1 + 0.15 * Math.max(0, ravg - 7) : 1, wins: g >= 8 ? 1 + 0.3 * (t.w / g - 0.5) : g >= 4 ? 1 + 0.3 * Math.max(0, t.w / g - 0.5) : 1,   /* a losing record only costs you over 8+ games */ motm: 1 + 0.08 * Math.min(4, t.motm) };
     out[name] = { raw: f.talent * f.avail * f.form * f.wins * f.motm, q: Math.round(q), rated: st, ravg, g, w: t.w, motm: t.motm, c: p.c, f }; }
   /* scaled so the most valuable player in the group is just under €100m */
   const k = 98 / Math.max(...Object.values(out).map(x => x.raw));
@@ -3735,16 +3735,16 @@ function wrMine(D, name) {
       <div class="lb tall">${tr.map(([k, v], i) => `<div class="r" style="grid-template-columns:1fr 52px;--i:${i}"><div class="bar"><i style="--w:${100 * v / tmax}%"></i><span>${k[0] + k.slice(1).toLowerCase()}</span></div><span class="v">${tpct(v)}%</span></div>`).join('')}</div>
       <div class="line">Share of the votes on your card that picked each trait.${trRank >= 0 && trRank < 3 ? ` Group-wide, that's the ${['most', '2nd most', '3rd most'][trRank]} common trait.` : ' Rare. Not many get that one.'}</div>`)); }
   if (!locked && pl.stats) s.push(wrS('Your card', 'linear-gradient(165deg,#ffe259,#e0a100 55%,#3d2600)', `<h2>Your 2026 card</h2><div class="wr-card">${cardHtml(ap, pl.stats, { meta: `<span>Rated by the lads</span><span>2026</span>` })}</div>`));
-  const V = wrValues(D)[name], pc = x => `+${Math.round(100 * (x - 1))}%`, mf = [];
+  const V = wrValues(D)[name], pc = x => `${x >= 1 ? '+' : '−'}${Math.abs(Math.round(100 * (x - 1)))}%`, mf = [];
   mf.push(['Talent', V.rated ? `your card, rated ${V.q} by the lads` : 'no card yet, scouted at 64', wrMoney(V.base >= 10 ? Math.round(V.base) : Math.round(V.base * 10) / 10)]);
   mf.push(['Availability', V.f.avail >= 1 ? `${p.c} nights. Full price.` : `${pl_(p.c, 'night')}. Full price at 35+`, V.f.avail >= 1 ? '×1' : '×' + V.f.avail.toFixed(2)]);
   if (V.f.form > 1.005) mf.push(['Form', `${V.ravg.toFixed(1)} average rating`, pc(V.f.form)]);
-  if (V.f.wins > 1.005) mf.push(['Results', `won ${Math.round(100 * V.w / V.g)}% of your games`, pc(V.f.wins)]);
+  if (Math.abs(V.f.wins - 1) > 0.005) mf.push(['Results', `won ${V.w} of ${V.g} games`, pc(V.f.wins)]);
   if (V.motm) mf.push(['Big moments', `${V.motm}× man of the match`, pc(V.f.motm)]);
   s.push(wrS('Your market value', 'linear-gradient(165deg,#f7971e,#b3541e 55%,#2b1100)', `<h2>The group values you at</h2><p class="mv cu">${wrMoney(V.v)}</p>
     <div class="sub">${wrValLine(V.v)}</div>
     <div><div class="tiny" style="margin-bottom:8px">HOW YOUR PRICE IS WORKED OUT</div><div class="mvf">${mf.map(([k, t, x]) => `<div><span class="mk"><b>${k}</b><em>${t}</em></span><strong>${x}</strong></div>`).join('')}</div></div>
-    <div class="tiny" style="line-height:1.45;text-transform:none;letter-spacing:0">Your card sets the base price. It is multiplied by how often you played, then good ratings (above 7), winning (above 50%) and man of the match add on top. Nothing takes money off.</div>
+    <div class="tiny" style="line-height:1.45;text-transform:none;letter-spacing:0">Your card sets the base price. It is multiplied by how often you played, then good ratings (above 7), winning (above 50%) and man of the match add on top. Over 8+ games, losing more than you win takes a little off.</div>
     <div class="line" style="font-size:15px">${p.c < 20 ? 'Every night you play pushes the price up. More in 2027.' : 'Clubs are watching.'}</div>`, { gap: 12 }));
   const winTxt = g >= 3 && wr >= 50 ? `, and won ${wr}% of your games` : '';
   s.push(wrS('Your 2026 label', 'linear-gradient(165deg,#ff3cac,#784ba0 50%,#2b86c5)', `<span class="pill">You are</span><div class="wlabel">${esc(pers[0]).replace('The ', 'The<br>')}</div><div class="sub">${pers[1]}</div>
