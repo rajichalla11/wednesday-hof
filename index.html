@@ -1734,8 +1734,8 @@
   #wr-ov .lb .bar > span { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); mix-blend-mode: difference; color: #fff; white-space: nowrap; }
   #wr-ov .lb .v { text-align: right; font-weight: 900; font-size: 15px; }
   #wr-ov .money .lb .r { grid-template-columns: 18px 30px 1fr 58px; }
-  #wr-ov .mv { font-size: 96px; font-weight: 900; letter-spacing: -.05em; line-height: .9; margin: 0; }
-  #wr-ov .mvf { display: grid; gap: 6px; } #wr-ov .mvf > div { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; background: rgba(0,0,0,.22); border-radius: 12px; padding: 8px 12px; font-size: 13px; } #wr-ov .mvf .mk { display: flex; flex-direction: column; } #wr-ov .mvf b { font-weight: 800; } #wr-ov .mvf em { font-style: normal; opacity: .8; font-size: 11.5px; } #wr-ov .mvf strong { font-size: 17px; font-weight: 900; }
+  #wr-ov .mv { font-size: 88px; font-weight: 900; letter-spacing: -.05em; line-height: .9; margin: 0; }
+  #wr-ov .mvf { display: grid; gap: 6px; } #wr-ov .mvf > div { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; background: rgba(0,0,0,.22); border-radius: 11px; padding: 6px 12px; font-size: 13px; } #wr-ov .mvf .mk { display: flex; flex-direction: column; line-height: 1.25; } #wr-ov .mvf { gap: 5px; } #wr-ov .mvf b { font-weight: 800; } #wr-ov .mvf em { font-style: normal; opacity: .8; font-size: 11.5px; } #wr-ov .mvf strong { font-size: 17px; font-weight: 900; }
   #wr-ov .shc .val { font-size: 40px; font-weight: 900; letter-spacing: -.04em; line-height: 1; } #wr-ov .shc .valk { font-size: 10px; letter-spacing: .12em; opacity: .7; margin-top: 2px; }
   #wr-ov .lb.tall .bar { height: 32px; } #wr-ov .lb.tall .r { font-size: 14.5px; } #wr-ov .lb.tall { gap: 8px; }
   #wr-ov .av { width: 30px; height: 30px; border-radius: 50%; overflow: hidden; background: var(--mono, #333); color: #fff; display: grid; place-items: center; font-size: 10px; font-weight: 800; flex: none; position: relative; }
@@ -3737,17 +3737,17 @@ function wrMine(D, name) {
   if (!locked && pl.stats) s.push(wrS('Your card', 'linear-gradient(165deg,#ffe259,#e0a100 55%,#3d2600)', `<h2>Your 2026 card</h2><div class="wr-card">${cardHtml(ap, pl.stats, { meta: `<span>Rated by the lads</span><span>2026</span>` })}</div>`));
   const V = wrValues(D)[name], pc = x => `${x >= 1 ? '+' : '−'}${Math.abs(Math.round(100 * (x - 1)))}%`, mf = [];
   mf.push(['Talent', V.rated ? `your card, rated ${V.q} by the lads` : 'no card yet, scouted at 64', wrMoney(V.base >= 10 ? Math.round(V.base) : Math.round(V.base * 10) / 10)]);
-  mf.push(['Availability', V.f.avail >= 1 ? `${p.c} nights. Full price.` : `${pl_(p.c, 'night')}. Full price at 35+`, V.f.avail >= 1 ? '×1' : '×' + V.f.avail.toFixed(2)]);
-  if (V.f.ever > 1.005) mf.push(['Ever-present', `${p.c - 35} nights beyond 35`, pc(V.f.ever)]);
-  if (V.f.run > 1.005) mf.push(['Consistency', `${V.best} weeks in a row, your best run`, pc(V.f.run)]);
+  const av = V.f.avail * V.f.ever;
+  mf.push(['Availability', p.c > 35 ? `${p.c} nights · ${p.c - 35} beyond full price` : p.c === 35 ? '35 nights · full price' : `${pl_(p.c, 'night')} · full price at 35`, '×' + (Math.round(av * 100) / 100)]);
+  if (V.f.run > 1.005) mf.push(['Consistency', `${V.best} weeks in a row`, pc(V.f.run)]);
   if (V.f.form > 1.005) mf.push(['Form', `${V.ravg.toFixed(1)} average rating`, pc(V.f.form)]);
   if (Math.abs(V.f.wins - 1) > 0.005) mf.push(['Results', `won ${V.w} of ${V.g} games`, pc(V.f.wins)]);
   if (V.motm) mf.push(['Big moments', `${V.motm}× man of the match`, pc(V.f.motm)]);
   s.push(wrS('Your market value', 'linear-gradient(165deg,#f7971e,#b3541e 55%,#2b1100)', `<h2>The group values you at</h2><p class="mv cu">${wrMoney(V.v)}</p>
     <div class="sub">${wrValLine(V.v)}</div>
     <div><div class="tiny" style="margin-bottom:8px">HOW YOUR PRICE IS WORKED OUT</div><div class="mvf">${mf.map(([k, t, x]) => `<div><span class="mk"><b>${k}</b><em>${t}</em></span><strong>${x}</strong></div>`).join('')}</div></div>
-    <div class="tiny" style="line-height:1.45;text-transform:none;letter-spacing:0">Your card sets the base price. 35 nights is full price and every night beyond adds 1%. A run of 4+ weeks in a row adds 2% a week. Good ratings (above 7), winning (above 50%) and man of the match add on top. Over 8+ games, losing more than you win takes a little off.</div>
-    <div class="line" style="font-size:15px">${p.c < 20 ? 'Every night you play pushes the price up. More in 2027.' : 'Clubs are watching.'}</div>`, { gap: 12 }));
+    <div class="tiny" style="line-height:1.45;text-transform:none;letter-spacing:0">Your card sets the base price. 35 nights is full price, and every night beyond adds 1%. A run of 4+ weeks adds 2% a week. Ratings above 7, winning over half your games and man of the match add on top. Over 8+ games, a losing record takes a little off.</div>
+    ${mf.length <= 4 ? `<div class="line" style="font-size:15px">${p.c < 20 ? 'Every night you play pushes the price up. More in 2027.' : 'Clubs are watching.'}</div>` : ''}`, { gap: 10 }));
   const winTxt = g >= 3 && wr >= 50 ? `, and won ${wr}% of your games` : '';
   s.push(wrS('Your 2026 label', 'linear-gradient(165deg,#ff3cac,#784ba0 50%,#2b86c5)', `<span class="pill">You are</span><div class="wlabel">${esc(pers[0]).replace('The ', 'The<br>')}</div><div class="sub">${pers[1]}</div>
     <div class="card2"><span class="k">Why</span><span class="s" style="font-size:13px">${tr.length ? `Your top voted trait is <b>${tr[0][0].toLowerCase()}</b>, you` : 'You'} made ${p.c} of ${N} nights${winTxt}.</span></div>`));
