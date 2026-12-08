@@ -1502,6 +1502,12 @@ function pushTick(e) {
   if (now >= wrAt && now < wrAt + 2 * 864e5) pushOnce_('wrapped|2026', function () {
     const names = []; pushRows_().forEach(function (r) { const n = String(r[1]); if (names.indexOf(n) < 0) names.push(n); });
     pushSafe_(names, 'wrapped', 'Your 2026 Wrapped is here 🎁', 'The award winners, the group’s year and your own. Tap to play.', '/#wrapped', { icon: 'crest' }); });
+  const wrRem = new Date('2026-12-08T18:00:00+03:00').getTime();   // Raji's 6pm nudge: only people who haven't watched their own Wrapped to the end (worked out when it sends)
+  if (now >= wrRem && now < wrRem + 3 * 3600000) pushOnce_('wrapped|remind1', function () {
+    const done = {}; wrViews_().forEach(function (x) { if (x.finished) done[x.name.toLowerCase()] = 1; });
+    const skip = { 'doshi': 1, 'sagar dave': 1 };   // no nights in 2026, so no story of their own
+    const names = claimedNames_().filter(function (n, i, l) { return l.indexOf(n) === i && !done[n.toLowerCase()] && !skip[n.toLowerCase()]; });
+    if (names.length) pushSafe_(names, 'wrapped', 'Your 2026 Wrapped is waiting 🎁', 'Your year, your market value and your 2026 label. 3 minutes. Tap to play.', '/#wrapped'); });
   try { pushStrikes_(); } catch (e) { console.error('pushStrikes_ ' + e); }
   try { pushForm_(); } catch (e) { console.error('pushForm_ ' + e); }
   const L = lastGame_();
