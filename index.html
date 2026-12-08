@@ -3823,7 +3823,7 @@ async function wrShare() {
   const W = 1080, H = 1920, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d'), F = getComputedStyle(document.body).fontFamily;
   try { await document.fonts.load(`900 40px ${F}`); } catch (_) {}
   const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#ff3cac'); g.addColorStop(0.5, '#784ba0'); g.addColorStop(1, '#2b86c5'); x.fillStyle = g; x.fillRect(0, 0, W, H);
-  x.fillStyle = 'rgba(10,8,20,.55)'; const rr = (X, Y, w, h, r) => { x.beginPath(); x.roundRect ? x.roundRect(X, Y, w, h, r) : x.rect(X, Y, w, h); }; rr(90, 330, 900, 1260, 60); x.fill();
+  x.fillStyle = 'rgba(10,8,20,.55)'; const rr = (X, Y, w, h, r) => { x.beginPath(); x.roundRect ? x.roundRect(X, Y, w, h, r) : x.rect(X, Y, w, h); }; rr(90, 330, 900, sh.stats.length > 3 ? 1260 : 1150, 60); x.fill();   // a shorter box when there are only three stats
   x.textAlign = 'center'; x.fillStyle = '#fff';
   x.font = `800 34px ${F}`; x.globalAlpha = 0.8; x.fillText('WEDNESDAY 9–10 · 2026 WRAPPED', W / 2, 200); x.globalAlpha = 1;
   const p = ALL_PLAYERS.find(q => q.name === sh.name) || { name: sh.name }, src = photoSrc(p), cx = W / 2, cy = 560, R = 150;
@@ -3836,7 +3836,7 @@ async function wrShare() {
   x.fillStyle = '#fff'; x.font = `900 92px ${F}`; x.fillText(sh.name, cx, 830);
   x.font = `900 40px ${F}`; const lw = x.measureText(sh.label.toUpperCase()).width + 70; x.fillStyle = '#ffd34d'; rr(cx - lw / 2, 870, lw, 76, 38); x.fill(); x.fillStyle = '#111'; x.fillText(sh.label.toUpperCase(), cx, 922);
   x.fillStyle = '#fff'; x.font = `900 130px ${F}`; x.fillText(sh.value, cx, 1100); x.font = `800 30px ${F}`; x.globalAlpha = 0.7; x.fillText('MARKET VALUE', cx, 1150); x.globalAlpha = 1;
-  const top0 = sh.stats.length > 3 ? 1190 : 1260;
+  const top0 = sh.stats.length > 3 ? 1190 : 1235;
   sh.stats.forEach(([v, l], i) => { const c = i % 3, r = Math.floor(i / 3), bx = 150 + c * 265, by = top0 + r * 200; x.fillStyle = 'rgba(255,255,255,.08)'; rr(bx, by, 245, 180, 30); x.fill();
     x.fillStyle = '#fff'; x.font = `900 ${String(v).length > 5 ? 56 : 70}px ${F}`; x.fillText(String(v), bx + 122, by + 98); x.font = `600 30px ${F}`; x.globalAlpha = 0.75; x.fillText(l, bx + 122, by + 148); x.globalAlpha = 1; });
   x.font = `700 34px ${F}`; x.globalAlpha = 0.8; x.fillText('wednesday910.vercel.app', cx, 1680); x.globalAlpha = 1;
