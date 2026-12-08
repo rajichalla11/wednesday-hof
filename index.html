@@ -1735,7 +1735,7 @@
   #wr-ov .lb .v { text-align: right; font-weight: 900; font-size: 15px; }
   #wr-ov .money .lb .r { grid-template-columns: 18px 30px 1fr 58px; }
   #wr-ov .mv { font-size: 96px; font-weight: 900; letter-spacing: -.05em; line-height: .9; margin: 0; }
-  #wr-ov .mvf { display: grid; gap: 6px; } #wr-ov .mvf div { display: grid; grid-template-columns: 1fr auto; gap: 10px; background: rgba(0,0,0,.22); border-radius: 12px; padding: 9px 12px; font-size: 13px; } #wr-ov .mvf b { font-weight: 800; } #wr-ov .mvf span { opacity: .85; text-align: right; }
+  #wr-ov .mvf { display: grid; gap: 6px; } #wr-ov .mvf > div { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; background: rgba(0,0,0,.22); border-radius: 12px; padding: 8px 12px; font-size: 13px; } #wr-ov .mvf .mk { display: flex; flex-direction: column; } #wr-ov .mvf b { font-weight: 800; } #wr-ov .mvf em { font-style: normal; opacity: .8; font-size: 11.5px; } #wr-ov .mvf strong { font-size: 17px; font-weight: 900; }
   #wr-ov .shc .val { font-size: 40px; font-weight: 900; letter-spacing: -.04em; line-height: 1; } #wr-ov .shc .valk { font-size: 10px; letter-spacing: .12em; opacity: .7; margin-top: 2px; }
   #wr-ov .lb.tall .bar { height: 32px; } #wr-ov .lb.tall .r { font-size: 14.5px; } #wr-ov .lb.tall { gap: 8px; }
   #wr-ov .av { width: 30px; height: 30px; border-radius: 50%; overflow: hidden; background: var(--mono, #333); color: #fff; display: grid; place-items: center; font-size: 10px; font-weight: 800; flex: none; position: relative; }
@@ -3611,13 +3611,15 @@ function wrValues(D) {
   for (const a of D.att) { const name = a.name, pl = (RATINGS && RATINGS.players && RATINGS.players[name]) || {}, p = D.P[name], t = D.T[name] || { w: 0, d: 0, l: 0, r: [], motm: 0 };
     const st = pl.stats && STAT_KEYS.every(k => typeof pl.stats[k] === 'number'), q = st ? STAT_KEYS.reduce((x, k) => x + pl.stats[k], 0) / 6 : 64;
     const g = t.w + t.d + t.l, ravg = t.r.length ? t.r.reduce((x, r) => x + r.v, 0) / t.r.length : 0;
-    const f = { talent: 1.5 * Math.pow(1.12, q - 60), avail: 0.4 + 0.6 * Math.min(1, p.c / 35), form: t.r.length >= 2 ? 1 + 0.15 * (ravg - 7) : 1, wins: g >= 4 ? 1 + 0.3 * (t.w / g - 0.5) : 1, motm: 1 + 0.08 * Math.min(4, t.motm) };
-    const v = Math.max(0.5, f.talent * f.avail * f.form * f.wins * f.motm);
-    out[name] = { v: v >= 10 ? Math.round(v) : Math.round(v * 10) / 10, q: Math.round(q), rated: st, ravg, g, w: t.w, motm: t.motm, c: p.c, f }; }
+    const f = { talent: Math.pow(1.12, q - 60), avail: 0.4 + 0.6 * Math.min(1, p.c / 35), form: t.r.length >= 2 ? 1 + 0.15 * Math.max(0, ravg - 7) : 1, wins: g >= 4 ? 1 + 0.3 * Math.max(0, t.w / g - 0.5) : 1, motm: 1 + 0.08 * Math.min(4, t.motm) };
+    out[name] = { raw: f.talent * f.avail * f.form * f.wins * f.motm, q: Math.round(q), rated: st, ravg, g, w: t.w, motm: t.motm, c: p.c, f }; }
+  /* scaled so the most valuable player in the group is just under €100m */
+  const k = 98 / Math.max(...Object.values(out).map(x => x.raw));
+  for (const x of Object.values(out)) { x.base = x.f.talent * k; const v = Math.min(100, Math.max(1, x.raw * k)); x.v = v >= 10 ? Math.round(v) : Math.round(v * 10) / 10; }
   const order = Object.keys(out).sort((a, b) => out[b].v - out[a].v || a.localeCompare(b)); order.forEach((n, i) => out[n].rank = i + 1);
   D.vals = out; D.valOrder = order; return out;
 }
-const wrValLine = (v, rank) => rank === 1 ? 'The most valuable player in the group. Not for sale.' : v >= 20 ? "Not for sale. Don't even ask." : v >= 10 ? 'Big-club money.' : v >= 5 ? 'Solid first-team money.' : v >= 2 ? 'Smart signing. Big upside.' : 'Bargain of the window. Snap them up.';
+const wrValLine = v => v >= 75 ? "Not for sale. Don't even ask." : v >= 40 ? 'Big-club money.' : v >= 20 ? 'Solid first-team money.' : v >= 8 ? 'Smart signing. Big upside.' : 'Bargain of the window. Snap them up.';
 const WR_MONL = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 const wrFd = d => new Date(d + 'T12:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 const wrFds = d => new Date(d + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
@@ -3671,10 +3673,6 @@ function wrGroupSlides(D) {
   if (D.winPct.length >= 3) { const loyal = D.att.find(x => D.T[x.name] && D.T[x.name].w + D.T[x.name].d + D.T[x.name].l >= 5), lt = loyal && D.T[loyal.name], lg = lt && lt.w + lt.d + lt.l;
     s.push(wrS('Winners', 'linear-gradient(165deg,#3ddc84,#0e7a46 60%,#03281a)', `<h2>Best win rate · 5+ games</h2>${wrLb(D.winPct.slice(0, 6).map(x => ({ n: x.n, v: Math.round(100 * x.p) })), 100, r => r.v + '%', true)}
       ${loyal && lt.w / lg < 0.35 ? `<div class="duo" style="grid-template-columns:auto 1fr">${wrAv(loyal.name, 'width:58px;height:58px;border:3px solid #fff')}<div><div class="k">Loyalty award</div><div class="t">${esc(loyal.name)}: ${loyal.c} nights, ${lt.w} win${lt.w === 1 ? '' : 's'} in ${lg}</div><div class="s">Turned up more than anyone. The results didn't follow. Still turns up. Legend.</div></div></div>` : ''}`)); }
-  { const V = wrValues(D), top = D.valOrder.slice(0, 8), tot = D.valOrder.reduce((a, n) => a + V[n].v, 0);
-    if (top.length >= 5) s.push(wrS('Transfer market', 'linear-gradient(165deg,#f7971e,#b3541e 55%,#2b1100)', `<h2>Most valuable players</h2><div class="money">${wrLb(top.map(n => ({ n, v: V[n].v })), V[top[0]].v, r => wrMoney(r.v), true)}</div>
-      <div class="row2"><div class="card2"><span class="k">Whole squad</span><span class="t">${wrMoney(tot)}</span><span class="s">${D.att.length} players, valued by the group.</span></div><div class="card2"><span class="k">How it's priced</span><span class="s">Your card, nights played, match ratings, wins and man of the match.</span></div></div>
-      <div class="line">Where are you? Your price is coming up.</div>`, { gap: 14 })); }
   const nb = D.newbies;
   if (nb.length) s.push(wrS('Fresh blood', 'linear-gradient(165deg,#5ee7a0,#00695c 60%,#002a24)', `<h2>New this year</h2><div style="display:flex;align-items:baseline;gap:12px"><p class="mega cu">${nb.length}</p><div class="sub">new face${nb.length === 1 ? '' : 's'}</div></div>
     ${wrLb(nb.slice(0, 7).map(x => ({ n: x.name, v: x.c })), N, null, true)}<div class="line"><b>${esc(nb[0].name)}</b> played ${nb[0].c} nights in year one. Most of us didn't manage that in three.</div>`));
@@ -3737,16 +3735,17 @@ function wrMine(D, name) {
       <div class="lb tall">${tr.map(([k, v], i) => `<div class="r" style="grid-template-columns:1fr 52px;--i:${i}"><div class="bar"><i style="--w:${100 * v / tmax}%"></i><span>${k[0] + k.slice(1).toLowerCase()}</span></div><span class="v">${tpct(v)}%</span></div>`).join('')}</div>
       <div class="line">Share of the votes on your card that picked each trait.${trRank >= 0 && trRank < 3 ? ` Group-wide, that's the ${['most', '2nd most', '3rd most'][trRank]} common trait.` : ' Rare. Not many get that one.'}</div>`)); }
   if (!locked && pl.stats) s.push(wrS('Your card', 'linear-gradient(165deg,#ffe259,#e0a100 55%,#3d2600)', `<h2>Your 2026 card</h2><div class="wr-card">${cardHtml(ap, pl.stats, { meta: `<span>Rated by the lads</span><span>2026</span>` })}</div>`));
-  const V = wrValues(D)[name], mf = [];
-  mf.push(['Talent', V.rated ? `card rated ${V.q} by the lads` : 'still being scouted']);
-  mf.push(['Availability', `${pl_(p.c, 'night')} in 2026`]);
-  if (V.f.form !== 1) mf.push(['Form', `${V.ravg.toFixed(1)} average rating`]);
-  if (V.g >= 4 && V.w / V.g >= 0.5) mf.push(['Results', `won ${Math.round(100 * V.w / V.g)}% of your games`]);
-  if (V.motm) mf.push(['Big moments', `${V.motm}× man of the match`]);
+  const V = wrValues(D)[name], pc = x => `+${Math.round(100 * (x - 1))}%`, mf = [];
+  mf.push(['Talent', V.rated ? `your card, rated ${V.q} by the lads` : 'no card yet, scouted at 64', wrMoney(V.base >= 10 ? Math.round(V.base) : Math.round(V.base * 10) / 10)]);
+  mf.push(['Availability', V.f.avail >= 1 ? `${p.c} nights. Full price.` : `${pl_(p.c, 'night')}. Full price at 35+`, V.f.avail >= 1 ? '×1' : '×' + V.f.avail.toFixed(2)]);
+  if (V.f.form > 1.005) mf.push(['Form', `${V.ravg.toFixed(1)} average rating`, pc(V.f.form)]);
+  if (V.f.wins > 1.005) mf.push(['Results', `won ${Math.round(100 * V.w / V.g)}% of your games`, pc(V.f.wins)]);
+  if (V.motm) mf.push(['Big moments', `${V.motm}× man of the match`, pc(V.f.motm)]);
   s.push(wrS('Your market value', 'linear-gradient(165deg,#f7971e,#b3541e 55%,#2b1100)', `<h2>The group values you at</h2><p class="mv cu">${wrMoney(V.v)}</p>
-    <div class="sub">${wrValLine(V.v, V.rank)}</div>${V.rank <= 10 ? `<span class="pill">#${V.rank} most valuable in the group</span>` : ''}
-    <div class="mvf">${mf.map(([k, t]) => `<div><b>${k}</b><span>${t}</span></div>`).join('')}</div>
-    <div class="line" style="font-size:15px">${p.c < 20 ? 'Every night you play pushes the price up. More in 2027.' : V.f.form < 1 ? 'A few big nights and this goes through the roof.' : 'Clubs are watching.'}</div>`, { gap: 14 }));
+    <div class="sub">${wrValLine(V.v)}</div>
+    <div><div class="tiny" style="margin-bottom:8px">HOW YOUR PRICE IS WORKED OUT</div><div class="mvf">${mf.map(([k, t, x]) => `<div><span class="mk"><b>${k}</b><em>${t}</em></span><strong>${x}</strong></div>`).join('')}</div></div>
+    <div class="tiny" style="line-height:1.45;text-transform:none;letter-spacing:0">Your card sets the base price. It is multiplied by how often you played, then good ratings (above 7), winning (above 50%) and man of the match add on top. Nothing takes money off.</div>
+    <div class="line" style="font-size:15px">${p.c < 20 ? 'Every night you play pushes the price up. More in 2027.' : 'Clubs are watching.'}</div>`, { gap: 12 }));
   const winTxt = g >= 3 && wr >= 50 ? `, and won ${wr}% of your games` : '';
   s.push(wrS('Your 2026 label', 'linear-gradient(165deg,#ff3cac,#784ba0 50%,#2b86c5)', `<span class="pill">You are</span><div class="wlabel">${esc(pers[0]).replace('The ', 'The<br>')}</div><div class="sub">${pers[1]}</div>
     <div class="card2"><span class="k">Why</span><span class="s" style="font-size:13px">${tr.length ? `Your top voted trait is <b>${tr[0][0].toLowerCase()}</b>, you` : 'You'} made ${p.c} of ${N} nights${winTxt}.</span></div>`));
