@@ -1786,6 +1786,7 @@
   #wr-ov .shc { border-radius: 22px; padding: 22px; background: linear-gradient(165deg, #2a1a3a, #111); border: 1px solid #333; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
   #wr-ov .shc .nm { font-size: 28px; font-weight: 900; }
   #wr-ov .wr-share { all: unset; box-sizing: border-box; text-align: center; background: #ffd34d; color: #111; font-weight: 900; padding: 15px; border-radius: 999px; cursor: pointer; font-family: var(--font); font-size: 15px; }
+  #wr-ov .wr-link { all: unset; box-sizing: border-box; text-align: center; border: 2px solid #ffd34d; color: #ffd34d; font-weight: 800; padding: 12px; border-radius: 999px; cursor: pointer; font-family: var(--font); font-size: 14px; margin-top: -8px; }
   #wr-ov .wr-again { all: unset; text-align: center; color: #fff; opacity: .7; font-weight: 700; font-size: 13px; cursor: pointer; font-family: var(--font); margin-top: -6px; }
   /* entrance: things rise in, bars grow */
   #wr-ov .ws-body > * { opacity: 0; transform: translateY(14px); transition: opacity .5s ease, transform .5s cubic-bezier(.2,.8,.2,1); }
@@ -3760,17 +3761,18 @@ function wrMine(D, name) {
     [shared.length, 'teammates'], [mAct, mAct === 1 ? 'month' : 'months'], mx >= 2 && [mx, 'in ' + WR_MONL[fav]]].filter(Boolean);
   const share = { name, label: pers[0], value: wrMoney(V.v), stats: cand.slice(0, cand.length >= 6 ? 6 : 3) };
   s.push(wrS('Share', '#151517', `<div class="shc">${wrAv(name, 'width:96px;height:96px;border:3px solid #ffd34d;font-size:26px')}<div class="nm">${esc(name)}</div><span class="pill gold">${esc(pers[0])}</span><div><div class="val">${share.value}</div><div class="valk">MARKET VALUE</div></div><div style="width:100%;margin-top:6px">${wrChips(share.stats)}</div><div class="tiny">wednesday910.vercel.app · 2026 Wrapped</div></div>
-    <button class="wr-share" onclick="event.stopPropagation();wrShare()">Share my Wrapped</button><button class="wr-again" onclick="event.stopPropagation();wrGo(0)">Watch again</button>`));
+    ${WR_GUEST ? `<div class="tiny" style="text-align:center">${esc(name.split(' ')[0])} sent you this. Wednesday 9–10, every week.</div>` : `<button class="wr-share" onclick="event.stopPropagation();wrShare()">Share my card</button><button class="wr-link" onclick="event.stopPropagation();wrLink(this)">Send someone the full Wrapped</button>`}<button class="wr-again" onclick="event.stopPropagation();wrGo(0)">Watch again</button>`));
   return { slides: s, share };
 }
 function wrSlideHtml(sl, i, n, who) {
   return `<div class="ws" style="background:${sl.bg}"><div class="ws-prog">${Array.from({ length: n }, (_, k) => `<i class="${k < i ? 'on' : k === i ? 'cur' : ''}"><b></b></i>`).join('')}</div>
     <div class="ws-tag" ${sl.dark ? 'style="color:#111"' : ''}><span>${sl.tag}</span><span>${who}</span></div><div class="ws-body" ${sl.gap ? `style="gap:${sl.gap}px"` : ''}>${sl.body}</div><div class="ws-foot">Wednesday 9–10 · 2026 Wrapped</div></div>`;
 }
-function openWrapped(as) {
+function openWrapped(as, guest) {
   if (!wrCan() || !SESSIONS.length || !RATINGS) return;
   const D = wrData(), admin = VOTER && VOTER.isAdmin, q = (location.search.match(/wrapped-as=([^&]+)/) || [])[1];
-  const name = (admin && (as || (q && decodeURIComponent(q)))) || (VOTER && VOTER.ok && !VOTER.pending ? VOTER.name : '');
+  const name = guest || (admin && (as || (q && decodeURIComponent(q)))) || (VOTER && VOTER.ok && !VOTER.pending ? VOTER.name : '');
+  WR_GUEST = guest && !(VOTER && VOTER.name === guest) ? guest : '';
   const group = wrGroupSlides(D).map(x => Object.assign(x, { who: '2026 Wrapped', story: 'g' }));
   const mine = name ? wrMine(D, name) : { slides: [] };
   let slides = group.concat(mine.slides.map(x => Object.assign(x, { who: esc(name) + ' · 2026', story: 'm' })));
@@ -3871,7 +3873,27 @@ function wrappedCardHtml() {
     <span class="aw-card-t"><span class="aw-card-k">It's here</span><b>Your 2026 Wrapped</b><small>The group's year, then yours · about 3 minutes</small></span><span class="aw-card-go">Play</span></button>`;
 }
 /* Opens by itself once, on the first visit after it drops (never on top of another pop-up) */
+/* Share links: ?w=<code> opens that person's Wrapped for whoever has the link (no sign-in) */
+let WR_GUEST = '';
+const WR_CODE = (location.search.match(/[?&]w=([0-9a-f]{6,32})/i) || [])[1] || '';
+let WR_CODE_DONE = false;
+async function wrGuestBoot() {
+  if (!WR_CODE || WR_CODE_DONE) return; WR_CODE_DONE = true;
+  let r; try { r = await api({ a: 'wrShared', c: WR_CODE }); } catch (_) { r = null; }
+  if (!r || !r.ok || !r.name) { WR_CODE_DONE = 'bad'; return; }
+  wrWhenReady(() => openWrapped(null, r.name));
+}
+async function wrLink(btn) {
+  if (!TOKEN) return; const was = btn.textContent; btn.textContent = 'Making your link…';
+  let r; try { r = await api(null, { action: 'wrLink', t: TOKEN }); } catch (e) { r = { ok: false, error: e.message }; }
+  if (!r || !r.ok) { btn.textContent = (r && r.error) || 'Try again'; setTimeout(() => btn.textContent = was, 2500); return; }
+  const url = location.origin + '/?w=' + r.code;
+  if (WR) wrPause(true);
+  try { if (navigator.share) { await navigator.share({ title: 'My 2026 Wrapped', text: 'My 2026 Wednesday 9–10 Wrapped', url }); btn.textContent = was; return; } } catch (e) { if (e && e.name === 'AbortError') { btn.textContent = was; return; } }
+  try { await navigator.clipboard.writeText(url); btn.textContent = 'Link copied. Paste it anywhere'; } catch (_) { btn.textContent = url; }
+}
 function maybeWrappedPop() {
+  if (WR_CODE) return wrGuestBoot();
   if (!wrLive() || !SESSIONS.length || !RATINGS) return;
   try { if (localStorage.getItem('w910_wr_seen')) return; } catch (_) { return; }
   let tries = 0;

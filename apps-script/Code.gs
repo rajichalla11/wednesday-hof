@@ -152,6 +152,7 @@ function doGet(e) {
     if (a === 'me') return json_(me_(e.parameter.t));
     if (a === 'admin') return json_(admin_(e.parameter.t));
     if (a === 'results') return json_(results_());
+    if (a === 'wrShared') return json_(wrShared_(e.parameter.c));
     return json_({ ok: false, error: 'unknown action' });
   } catch (err) { return json_({ ok: false, error: String(err) }); }
 }
@@ -215,6 +216,7 @@ function doPost(e) {
     if (body.action === 'clearSeed') return json_(clearSeed_(body));
     if (body.action === 'hit') return json_(hit_(body));
     if (body.action === 'wrView') return json_(wrView_(body));
+    if (body.action === 'wrLink') return json_(wrLink_(body));
     if (body.action === 'setGame') return json_(setGame_(body));
     if (body.action === 'checkin') return json_(checkin_(body));
     if (body.action === 'matchRate') return json_(matchRate_(body));
@@ -698,6 +700,24 @@ function wrView_(body) {
     sh.appendRow([me, now, now, at + 1, of, done, body.open ? 1 : 0]);
   } finally { lock.releaseLock(); }
   return { ok: true };
+}
+/** 2026 Wrapped share links: one random code per person, so a link can't be guessed from a name. */
+function wrLink_(body) {
+  const me = voterName_(body.t); if (!me) return { ok: false, error: 'Find your card first.' };
+  const hit = (ss_().getSheetByName('WrappedLinks') ? tab_('WrappedLinks') : []).filter(function (r) { return String(r[1]).toLowerCase() === me.toLowerCase(); })[0];
+  if (hit) return { ok: true, code: String(hit[0]) };
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    const sh = sheet_('WrappedLinks'); if (sh.getLastRow() === 0) sh.appendRow(['code', 'name', 'created']);
+    const code = Utilities.getUuid().replace(/-/g, '').slice(0, 12);
+    sh.appendRow([code, me, "'" + new Date().toISOString()]); bust_('WrappedLinks');
+    return { ok: true, code: code };
+  } finally { lock.releaseLock(); }
+}
+function wrShared_(code) {
+  const c = String(code || '').replace(/[^0-9a-f]/gi, ''); if (!c || !ss_().getSheetByName('WrappedLinks')) return { ok: false };
+  const r = tab_('WrappedLinks').filter(function (x) { return String(x[0]) === c; })[0];
+  return r ? { ok: true, name: String(r[1]) } : { ok: false };
 }
 function wrViews_() {
   const sh = ss_().getSheetByName('WrappedViews'); if (!sh) return [];
