@@ -229,7 +229,7 @@ async function wrShare() {
   x.font = `800 34px ${F}`; x.globalAlpha = 0.8; x.fillText('WEDNESDAY 9–10 · 2026 WRAPPED', W / 2, 200); x.globalAlpha = 1;
   const p = ALL_PLAYERS.find(q => q.name === sh.name) || { name: sh.name }, src = photoSrc(p), cx = W / 2, cy = 560, R = 150;
   let drew = false;
-  if (src) try { const im = new Image(); im.crossOrigin = 'anonymous'; im.src = sizedSrc(src, 'fut-ph'); await im.decode();
+  if (src) try { const im = new Image(); im.crossOrigin = 'anonymous'; im.src = /^https:\/\/lh3\.googleusercontent\.com\/d\/[\w-]+$/.test(src) ? src + '=w720' : src;   // a size nothing else uses, so no cached copy without the CORS header await im.decode();
     x.save(); x.beginPath(); x.arc(cx, cy, R, 0, Math.PI * 2); x.clip(); const s = Math.max(2 * R / im.width, 2 * R / im.height); x.drawImage(im, cx - im.width * s / 2, cy - im.height * s / 2, im.width * s, im.height * s); x.restore(); drew = true; } catch (_) {}
   if (!drew) { x.fillStyle = `hsl(${wrHue(sh.name)} 55% 32%)`; x.beginPath(); x.arc(cx, cy, R, 0, Math.PI * 2); x.fill(); x.fillStyle = '#fff'; x.font = `900 110px ${F}`; x.textBaseline = 'middle'; x.fillText(initials(sh.name), cx, cy + 4); x.textBaseline = 'alphabetic'; }
   x.strokeStyle = '#ffd34d'; x.lineWidth = 10; x.beginPath(); x.arc(cx, cy, R + 5, 0, Math.PI * 2); x.stroke();
