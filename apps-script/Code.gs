@@ -433,7 +433,7 @@ function buildResults_() {
   try { applyTweaks_(cur); } catch (e) { console.error('applyTweaks_ ' + e); }
   const out = { ok: true, window: win, open: open, minVotes: MIN_VOTES, priorWeight: PRIOR_WEIGHT, requireCode: !!String(settings_().claim_code || '').trim(), photos: photos_(), claimed: claimedNames_(), players: strip(cur), prev: prevWin ? strip(aggregate_(all.filter(function (r) { return r[0] === prevWin; }), seeds)) : {}, prevWindow: prevWin };
   out.game = gamePublic_(); out.motm = motmTally_(); out.games = games; out.awards = awardsPublic_(); out.drinks = drinksPublic_();
-  const lg = lastGame_(), ng = nextGame_(); out.last = lg ? gamePublic_(lg) : null; out.next = ng ? gamePublic_(ng) : null; out.fixtures = fixturesPublic_(); out.strikes = strikesPublic_(); out.strikeCount = countingStrikes_(); out.strikeWarned = Object.keys(strikeResets_()); out.footReviews = footReviews_(); out.profiles = profiles_();
+  const lg = lastGame_(), ng = nextGame_(); out.last = lg ? gamePublic_(lg) : null; out.next = ng ? gamePublic_(ng) : null; out.fixtures = fixturesPublic_(); out.strikes = strikesPublic_(); out.strikeCount = countingStrikes_(); out.strikeWarned = Object.keys(strikeResets_()); out.footReviews = footReviews_(); out.profiles = profiles_(); try { out.raters = raterStyle_(); } catch (e) { console.error('raterStyle_ ' + e); }
   out.ballots = tab_('Voters').filter(function (r) { return r[3] && String(r[5] || '') && String(r[5]) !== '0'; }).length;   // people who have voted (a voter can hold an older anonymous ballot and a newer named one, so ballot ids would count them twice)
   const js = JSON.stringify(out); cache_().put('results', js, 300); cache_().put('results_stale', js, 21600);
   pushTickThrottled_();
@@ -1921,6 +1921,20 @@ function matchFixes_() {
    A ballot's own mean and spread are trusted more the more players it rated (short ballots lean on the night's), and the spread
    factor stays between 0.6 and 1.6, so one odd ballot can't swing anyone far. Results land between 1 and 10.
    matchAgg_(): date → { ballots: {id: 1}, by: { name: { s (sum of evened ratings), rs (sum of raw), n, st (stars) } } }. */
+/* raterStyle_(): Wrapped banter. Per named rater: how far their ballot average sits from that night's average (ballots of 3+
+   ratings only, averaged over their nights), plus nights rated and ratings given. Only an aggregate leaves here, never a single rating. */
+function raterStyle_() {
+  if (!ss_().getSheetByName('MatchVotes')) return {};
+  const D = {}; tab_('MatchVotes').forEach(function (r) { const d = String(r[0]).slice(0, 10); if (d.slice(0, 4) !== String(new Date().getFullYear())) return; (D[d] = D[d] || []).push(r); });
+  const mean = function (a) { return a.reduce(function (x, y) { return x + y; }, 0) / a.length; }, P = {};
+  Object.keys(D).forEach(function (d) {
+    const rs = D[d], M = mean(rs.map(function (r) { return Number(r[3]); })), B = {};
+    rs.forEach(function (r) { const v = String(r[6] || '').trim(); if (v) (B[v] = B[v] || []).push(Number(r[3])); });
+    Object.keys(B).forEach(function (v) { const p = P[v] = P[v] || { offs: [], given: 0 }; p.given += B[v].length; if (B[v].length >= 3) p.offs.push(mean(B[v]) - M); });
+  });
+  const out = {}; Object.keys(P).forEach(function (v) { const p = P[v]; out[v] = { nights: p.offs.length, given: p.given, off: p.offs.length ? Math.round(mean(p.offs) * 100) / 100 : null }; });
+  return out;
+}
 let MATCH_AGG_ = null;
 function matchAgg_() {
   if (MATCH_AGG_) return MATCH_AGG_;
