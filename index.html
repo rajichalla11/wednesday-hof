@@ -1670,6 +1670,7 @@
   .fut-top { display: grid; grid-template-columns: 30% 1fr; align-items: start; padding: 20px 10px 0 14px; min-height: 0; }
   .fut-l { display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: 6px; min-width: 0; overflow: hidden; }
   .fut-ovr { font-size: 40px; font-weight: 800; line-height: .9; letter-spacing: -.03em; font-variation-settings: 'wdth' 78; }
+  .fut-ovr.n3 { font-size: 33px; }
   .fut-pos { font-size: 13px; font-weight: 800; letter-spacing: .06em; margin-top: 3px; }
   .fut-rule { display: block; width: 70%; height: 1px; background: var(--ink2); opacity: .5; margin: 7px 0 6px; }
   .fut-gp { display: flex; flex-direction: column; align-items: center; line-height: 1; } .fut-gp b { font-size: 16px; font-weight: 800; } .fut-gp span { font-size: 8.5px; font-weight: 800; letter-spacing: .14em; color: var(--ink2); margin-top: 2px; }
@@ -1691,7 +1692,7 @@
   .fut-foot { display: flex; justify-content: center; gap: 8px; padding: 7px 14px 0; font-size: 9px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink2); } .fut-foot:empty { display: none; } .fut-foot .up { color: #1e6b33; } .fut-foot .down { color: #8a2420; }
   .card.fut.unrated .fut-st b { color: var(--ink2); }
   @media (max-width: 480px) {
-    .fut-top { padding: 16px 6px 0 10px; } .fut-ovr { font-size: 31px; } .fut-pos { font-size: 11px; } .fut-gp b { font-size: 13px; }
+    .fut-top { padding: 16px 6px 0 10px; } .fut-ovr { font-size: 31px; } .fut-ovr.n3 { font-size: 26px; } .fut-pos { font-size: 11px; } .fut-gp b { font-size: 13px; }
     .fut-name { font-size: 14px; margin: 2px 8px 0; } .fut-stats { padding: 7px 10px 0; gap: 0 6px; } .fut-st { gap: 4px; } .fut-st b { font-size: 14px; min-width: 18px; } .fut-st span { font-size: 9.5px; min-width: 22px; }
     .card.fut { padding-bottom: 18px; } .fut-badges .medal { font-size: 7.5px; } .fut-badges .medal i { width: 13px; height: 13px; }
   }
@@ -2746,7 +2747,7 @@ function cardHtml(p, stats, opts = {}) {
     <div class="fut-face"></div>${inf ? `<div class="fut-if" title="In-form team: ${inf.avg.toFixed(1)} average over ${inf.k} of the last ${IF_MEMO.games} games"><svg viewBox="0 0 24 24"><path d="M12 2.5c.6 3.2 3.9 5.3 3.9 9.4a3.9 3.9 0 0 1-1 2.7c.2-1.9-.8-3.3-2.2-4.2.2 2.1-1.4 3-2 4.4-.4.9-.3 2 .3 2.9-2.6-.4-4.4-2.6-4.4-5.3 0-3.3 2.4-4.9 3.6-7.4.3 1.5 1 2.4 1.9 2.9-.4-2.4.6-4.1-.1-5.4z"/></svg>${cap ? 'In-form captain' : 'In-form team'}</div>` : ''}
     <div class="fut-top">
       <div class="fut-l">
-        <div class="fut-ovr num">${p.count}</div>
+        <div class="fut-ovr num${p.count >= 100 ? ' n3' : ''}">${p.count}</div>
         <div class="fut-pos">GP</div>
         ${pos3 ? `<i class="fut-rule"></i><div class="fut-gp"><b>${pos3}</b></div>` : ''}
         ${inf ? '' : `<div class="fut-tier">${TIER_NAME[tier]}</div>`}
@@ -3383,6 +3384,7 @@ function awNominees(a) {
     .map(p => ({ p, w: awTogether(me, p) })).sort((x, y) => y.w - x.w || y.p.gamesThisYear - x.p.gamesThisYear || x.p.name.localeCompare(y.p.name));
 }
 function openAwards(at) {
+  if (at === 'wrapped' && wrLive()) { closeAwards(); return openWrapped(); }
   if (at === 'wrapped') { openAwards(AWARDS.length); AW.phase = 'wrapped'; paintAwards(); return; }
   if (!TOKEN || !VOTER || !VOTER.ok) return openClaim();
   const mine = awMine(), has = awDone();
@@ -3481,7 +3483,7 @@ function awFinaleFx() {
     awConfetti();
   }, 1250);
 }
-const AW_WRAPPED = new Date('2026-12-10T00:00:00+03:00').getTime();
+const AW_WRAPPED = new Date('2026-12-08T13:30:00+03:00').getTime();
 function awWrappedHtml() {
   const lock = '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
   return `<div class="aw-stage aw-wr in-r"><button class="aw-x solo" onclick="closeAwards()" aria-label="Close">✕</button>
@@ -3894,7 +3896,7 @@ function evScreenHtml(next) {
       <p class="aw-blurb">All ${AWARDS.length} trophies get handed out on the night. Winners stay secret until then.${evOpen() ? ' RSVP by Mon 8 Dec.' : ''}</p>
       ${n ? `<div class="ev-going">${evFaces(7)}<small><b>${n}</b> going so far</small></div>` : ''}
       ${answer}
-      ${next ? `<button class="aw-link ev-next" onclick="AW.phase='wrapped';paintAwards()">And after the drinks: 2026 Wrapped →</button>` : ''}</div></div>`;
+      ${next ? `<button class="aw-link ev-next" onclick="${wrLive() ? 'closeAwards();openWrapped()' : "AW.phase='wrapped';paintAwards()"}">${wrLive() ? 'Your 2026 Wrapped is out →' : 'And after the drinks: 2026 Wrapped →'}</button>` : ''}</div></div>`;
 }
 async function evRsvp(going, btn) {
   if (!TOKEN) return openClaim();

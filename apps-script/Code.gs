@@ -1430,7 +1430,7 @@ function notifyPromoted_(date, before) {
   if (up.length) pushSafe_(up, 'promoted', "You're in for " + dayLabel_(date), 'Someone dropped out, so you moved up from standby. Kick-off ' + koLabel_(g) + '.', '/#home');
 }
 /** Timed notifications: game day (2 h before), rate the game (after), balance below zero (daytime only). */
-const WRAPPED_AT_ = '2026-12-10T00:00:00+03:00';
+const WRAPPED_AT_ = '2026-12-08T13:30:00+03:00';
 function pushTick(e) {
   if (e) try { if (!cache_().get('card_rises_fresh')) cardRises_(); } catch (err) { console.error('cardRises_ ' + err); }   // the 15-min trigger only (it passes an event): slow, so never inside a player's request
   if (!props_().getProperty('push_secret') || !pushRows_().length) return;
