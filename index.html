@@ -3764,7 +3764,7 @@ function wrMine(D, name) {
     [shared.length, 'teammates'], [mAct, mAct === 1 ? 'month' : 'months'], mx >= 2 && [mx, 'in ' + WR_MONL[fav]]].filter(Boolean);
   const share = { name, label: pers[0], value: wrMoney(V.v), stats: cand.slice(0, cand.length >= 6 ? 6 : 3) };
   s.push(wrS('Share', '#151517', `<div class="shc">${wrAv(name, 'width:96px;height:96px;border:3px solid #ffd34d;font-size:26px')}<div class="nm">${esc(name)}</div><span class="pill gold">${esc(pers[0])}</span><div><div class="val">${share.value}</div><div class="valk">MARKET VALUE</div></div><div style="width:100%;margin-top:6px">${wrChips(share.stats)}</div><div class="tiny">wednesday910.vercel.app · 2026 Wrapped</div></div>
-    ${WR_GUEST ? `<div class="tiny" style="text-align:center">${esc(name.split(' ')[0])} sent you this. Wednesday 9–10, every week.</div>` : `<button class="wr-share" onclick="event.stopPropagation();wrShare()">Share my card</button><button class="wr-link" onclick="event.stopPropagation();wrLink(this)">Send someone the full Wrapped</button>`}<button class="wr-again" onclick="event.stopPropagation();wrGo(0)">Watch again</button>`));
+    ${WR_GUEST ? `<div class="tiny" style="text-align:center">${esc(name.split(' ')[0])} sent you this. Wednesday 9–10, every week.</div>${VOTER && VOTER.ok && !VOTER.pending ? `<button class="wr-share" onclick="event.stopPropagation();openWrapped()">Now watch yours</button>` : ''}` : `<button class="wr-share" onclick="event.stopPropagation();wrShare()">Share my card</button><button class="wr-link" onclick="event.stopPropagation();wrLink(this)">Send someone the full Wrapped</button>`}<button class="wr-again" onclick="event.stopPropagation();wrGo(0)">Watch again</button>`));
   return { slides: s, share };
 }
 function wrSlideHtml(sl, i, n, who) {
@@ -3798,7 +3798,7 @@ function openWrapped(as, guest) {
     document.addEventListener('keydown', e => { if (!WR || !ov.classList.contains('open')) return; if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); wrGo(WR.i + 1); } else if (e.key === 'ArrowLeft') wrGo(WR.i - 1); else if (e.key === 'Escape') closeWrapped(); });
     addEventListener('resize', wrFit); document.addEventListener('visibilitychange', () => WR && wrPause(document.hidden)); }
   ov.classList.add('open'); document.body.style.overflow = 'hidden';
-  if (wrLive()) try { localStorage.setItem('w910_wr_seen', '1'); } catch (_) {}   // an admin preview before the drop doesn't count
+  if (wrLive() && !WR_GUEST) try { localStorage.setItem('w910_wr_seen', '1'); } catch (_) {}   // watching a friend's link doesn't count as seeing your own   // an admin preview before the drop doesn't count
   if (location.hash !== '#wrapped') history.replaceState(null, '', '#wrapped');
   wrFit(); wrGo(0);
 }
