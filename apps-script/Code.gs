@@ -245,7 +245,8 @@ function me_(token) {
   const lg = lastGame_(), lgP = lg ? playedSet_(lg) : null;
   const last = lg ? { date: lg.date, mine: myMatch_(lg.date, token), played: !isManager_(name) && (!Object.keys(lgP).length || !!lgP[name.toLowerCase()]), live: liveFor_(lg, name, token) } : null;
   const myAw = myAwards_(token); if (Object.keys(myAw).length) try { markAwardVoted_(name); } catch (_) {}   // ticks voters who voted before the list existed, next time they open the site
-  return { ok: true, name: name, window: win, open: open, seeds: seeds, mine: mine, feedback: shuffle_(feedback), minShared: MIN_SHARED, game: gm, last: last,
+  let rater = null; try { rater = raterStyle_()[name] || null; } catch (e) { console.error('raterStyle_ ' + e); }   // your own rating style only, never anyone else's
+  return { ok: true, name: name, rater: rater, window: win, open: open, seeds: seeds, mine: mine, feedback: shuffle_(feedback), minShared: MIN_SHARED, game: gm, last: last,
            traits: TRAITS, maxTraits: MAX_TRAITS, self: self, isAdmin: isAdmin_(name), tweaks: isAdmin_(name) ? tweaks_() : undefined, voteAll: voteAll_(name), topups: topupsFor_(name), footVotes: myFootVotes_(name), push: myPush_(name), strikes: myStrikes_(name), skWarned: !!strikeResets_()[name.toLowerCase()], gates: fixturesPublic_().reduce(function (o, f) { const gc = gateFor_(f.date); if (gc) o[f.date] = gc; return o; }, {}), potTopups: POTS_[name.toLowerCase()] ? topupsFor_(POTS_[name.toLowerCase()]) : null, awards: myAw, awardVoted: isAdmin_(name) ? awardVoted_() : undefined, rsvp: myRsvp_(name), mgrMine: isManager_(name) ? mgrMine_() : undefined };
 }
 
@@ -433,7 +434,7 @@ function buildResults_() {
   try { applyTweaks_(cur); } catch (e) { console.error('applyTweaks_ ' + e); }
   const out = { ok: true, window: win, open: open, minVotes: MIN_VOTES, priorWeight: PRIOR_WEIGHT, requireCode: !!String(settings_().claim_code || '').trim(), photos: photos_(), claimed: claimedNames_(), players: strip(cur), prev: prevWin ? strip(aggregate_(all.filter(function (r) { return r[0] === prevWin; }), seeds)) : {}, prevWindow: prevWin };
   out.game = gamePublic_(); out.motm = motmTally_(); out.games = games; out.awards = awardsPublic_(); out.drinks = drinksPublic_();
-  const lg = lastGame_(), ng = nextGame_(); out.last = lg ? gamePublic_(lg) : null; out.next = ng ? gamePublic_(ng) : null; out.fixtures = fixturesPublic_(); out.strikes = strikesPublic_(); out.strikeCount = countingStrikes_(); out.strikeWarned = Object.keys(strikeResets_()); out.footReviews = footReviews_(); out.profiles = profiles_(); try { out.raters = raterStyle_(); } catch (e) { console.error('raterStyle_ ' + e); }
+  const lg = lastGame_(), ng = nextGame_(); out.last = lg ? gamePublic_(lg) : null; out.next = ng ? gamePublic_(ng) : null; out.fixtures = fixturesPublic_(); out.strikes = strikesPublic_(); out.strikeCount = countingStrikes_(); out.strikeWarned = Object.keys(strikeResets_()); out.footReviews = footReviews_(); out.profiles = profiles_();
   out.ballots = tab_('Voters').filter(function (r) { return r[3] && String(r[5] || '') && String(r[5]) !== '0'; }).length;   // people who have voted (a voter can hold an older anonymous ballot and a newer named one, so ballot ids would count them twice)
   const js = JSON.stringify(out); cache_().put('results', js, 300); cache_().put('results_stale', js, 21600);
   pushTickThrottled_();
@@ -1921,7 +1922,7 @@ function matchFixes_() {
    A ballot's own mean and spread are trusted more the more players it rated (short ballots lean on the night's), and the spread
    factor stays between 0.6 and 1.6, so one odd ballot can't swing anyone far. Results land between 1 and 10.
    matchAgg_(): date → { ballots: {id: 1}, by: { name: { s (sum of evened ratings), rs (sum of raw), n, st (stars) } } }. */
-/* raterStyle_(): Wrapped banter. Per named rater: how far their ballot average sits from that night's average (ballots of 3+
+/* raterStyle_(): Wrapped, personal only (sent to each voter through me_, never in public results). Per named rater: how far their ballot average sits from that night's average (ballots of 3+
    ratings only, averaged over their nights), plus nights rated and ratings given. Only an aggregate leaves here, never a single rating. */
 function raterStyle_() {
   if (!ss_().getSheetByName('MatchVotes')) return {};
