@@ -214,6 +214,7 @@ function doPost(e) {
     if (body.action === 'unclaim') return json_(unclaim_(body));
     if (body.action === 'clearSeed') return json_(clearSeed_(body));
     if (body.action === 'hit') return json_(hit_(body));
+    if (body.action === 'wrView') return json_(wrView_(body));
     if (body.action === 'setGame') return json_(setGame_(body));
     if (body.action === 'checkin') return json_(checkin_(body));
     if (body.action === 'matchRate') return json_(matchRate_(body));
@@ -634,7 +635,7 @@ function admin_(token) {
     .sort().reverse().slice(0, 6).map(function (d) { const r = tab_('Games').filter(function (x) { return String(x[0]).slice(0, 10) === d; })[0], split = function (v) { return String(v || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); };
       return { date: d, players: split(r[1]).concat(split(r[2]), split(r[13]), split(r[6])), score: rowScore_(r), votes: motmVotes_(d), auto: motmAuto_(d), override: motmOverride_(d) }; }) : [];
   return { ok: true, window: win, selfRatings: selfRatings, seeds: seeds_(), traits: TRAITS, pending: pending, activity: activity_(), claims: claims, agg: agg, named: named, anon: anon, matchNamed: matchNamed, motmGames: motmGames, topups: topupsAll_(), rises: (function () { const h = cache_().get('card_rises'); return h ? JSON.parse(h) : { pending: true }; })(),
-    pushPeople: pushRows_().reduce(function (o, r) { const n = String(r[1]); o[n] = (o[n] || 0) + 1; return o; }, {}) };
+    wrapped: wrViews_(), pushPeople: pushRows_().reduce(function (o, r) { const n = String(r[1]); o[n] = (o[n] || 0) + 1; return o; }, {}) };
 }
 
 /** Admin approves (ok: true) or rejects (ok: false, row deleted so the name can be claimed again) a pending claim. */
@@ -680,6 +681,27 @@ function hit_(body) {
   const key = 'hit|' + dev; if (cache_().get(key)) return { ok: true, dup: true }; cache_().put(key, '1', 60);
   sheet_('Visits').appendRow([new Date(), dev, String(body.name || '').slice(0, 60), body.m ? 1 : 0, String(body.p || '').slice(0, 20)]);
   return { ok: true };
+}
+/** 2026 Wrapped: how far each person got through their own Wrapped (one row per person, furthest slide kept). */
+function wrView_(body) {
+  const me = voterName_(body.t); if (!me) return { ok: false };
+  const at = Math.max(0, parseInt(body.s, 10) || 0), of = Math.max(1, parseInt(body.n, 10) || 1), done = body.done ? 1 : 0, now = "'" + new Date().toISOString();
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    const sh = sheet_('WrappedViews'); if (sh.getLastRow() === 0) sh.appendRow(['name', 'first', 'last', 'furthest', 'slides', 'finished', 'opens']);
+    const data = sh.getDataRange().getValues();
+    for (let i = 1; i < data.length; i++) if (String(data[i][0]).toLowerCase() === me.toLowerCase()) {
+      const r = data[i];
+      sh.getRange(i + 1, 3, 1, 5).setValues([[now, Math.max(Number(r[3]) || 0, at + 1), of, Number(r[5]) || done, (Number(r[6]) || 0) + (body.open ? 1 : 0)]]);
+      return { ok: true };
+    }
+    sh.appendRow([me, now, now, at + 1, of, done, body.open ? 1 : 0]);
+  } finally { lock.releaseLock(); }
+  return { ok: true };
+}
+function wrViews_() {
+  const sh = ss_().getSheetByName('WrappedViews'); if (!sh) return [];
+  return rows_(sh).map(function (r) { return { name: String(r[0]), first: String(r[1]), last: String(r[2]), furthest: Number(r[3]) || 0, slides: Number(r[4]) || 0, finished: !!Number(r[5]), opens: Number(r[6]) || 0 }; });
 }
 function activity_() {
   const rows = tab_('Visits'), now = Date.now(), day = 86400000;

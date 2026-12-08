@@ -1703,7 +1703,7 @@
   #wr-ov .wr-stage { width: 400px; height: 711px; transform-origin: 0 0; position: absolute; left: 0; top: 0; }
   #wr-ov .wr-x { position: fixed; top: max(14px, env(safe-area-inset-top)); right: 14px; z-index: 3; width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgba(0,0,0,.45); color: #fff; font-size: 17px; cursor: pointer; }
   @media (max-width: 560px) { #wr-ov .wr-fit { border-radius: 0; } }
-  #wr-ov .ws { width: 400px; height: 711px; position: relative; overflow: hidden; color: #fff; display: flex; flex-direction: column; padding: 22px 24px 18px; font-family: var(--font); box-sizing: border-box; line-height: 1.25; }
+  #wr-ov .ws { width: 100%; height: 100%; position: relative; overflow: hidden; color: #fff; display: flex; flex-direction: column; padding: max(22px, env(safe-area-inset-top)) 24px max(18px, env(safe-area-inset-bottom)); font-family: var(--font); box-sizing: border-box; line-height: 1.25; }
   #wr-ov .ws * { box-sizing: border-box; }
   #wr-ov .ws::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(120% 60% at 100% 0%, rgba(255,255,255,.18), transparent 60%); mix-blend-mode: overlay; }
   #wr-ov .ws-prog { display: flex; gap: 4px; position: relative; z-index: 2; padding-right: 44px; }
@@ -3245,6 +3245,7 @@ async function renderYou() {
     <section><div class="sh"><h2>Balances</h2><span>Who owes and who's running low · tap someone to add money</span></div><div id="bal-admin"></div></section>
     <section><div class="sh"><h2>Add money</h2><span>Goes on the sheet as paid in · they get a notification</span></div><div id="topups-admin"></div></section>
     <section><div class="sh"><h2>Strikes</h2><span>Dropping out of a spot within 36 hours of kick-off</span></div><div id="strikes-admin"></div></section>
+    <section><div class="sh"><h2>Wrapped views</h2><span>Who watched their 2026 Wrapped to the end · names only</span></div><div id="wrv-admin"></div></section>
     <section><div class="sh"><h2>Awards votes</h2><span>Who has voted · names only, never their picks</span></div><div id="awv-admin"></div></section>
     <section><div class="sh"><h2>Man of the match</h2><span>The vote decides unless you pick someone</span></div><div id="motm-admin"><div class="loading">Loading…</div></div></section>
     <section><div class="sh"><h2>Send a notification</h2><span>To everyone, or just the people you pick</span></div><div id="bc-body"></div></section>
@@ -3257,7 +3258,7 @@ async function renderYou() {
     <section><div class="sh"><h2>Starting points</h2><span>The suggested level voters see · saves as you type</span></div><div id="seed-body"><div class="loading">Loading…</div></div></section>
     <section><div class="sh"><h2>Self-ratings</h2><span>How players rated themselves</span></div><div id="admin-body"><div class="loading">Loading…</div></div></section>` : ''}`;
   const aw = document.getElementById('admin-wrap');   // the admin's panels live on their own tab so Home stays short
-  if (aw) { aw.innerHTML = v.isAdmin ? adminShellHtml() : ''; if (v.isAdmin) { const ORDER = ['ga-teams', 'games-admin', 'motm-admin', 'lift-body', 'plx-body', 'pending-body', 'strikes-admin', 'awv-admin', 'seed-body', 'admin-body', 'bal-admin', 'topups-admin', 'bc-body', 'seen-body', 'activity-body', 'named-body'], rank = sec => { const i = ORDER.findIndex(id => sec.querySelector('#' + id)); return i < 0 ? 99 : i; };
+  if (aw) { aw.innerHTML = v.isAdmin ? adminShellHtml() : ''; if (v.isAdmin) { const ORDER = ['ga-teams', 'games-admin', 'motm-admin', 'lift-body', 'plx-body', 'pending-body', 'wrv-admin', 'strikes-admin', 'awv-admin', 'seed-body', 'admin-body', 'bal-admin', 'topups-admin', 'bc-body', 'seen-body', 'activity-body', 'named-body'], rank = sec => { const i = ORDER.findIndex(id => sec.querySelector('#' + id)); return i < 0 ? 99 : i; };
       [...meb.querySelectorAll(':scope > section')].sort((x, y) => rank(x) - rank(y)).forEach(sec => { sec.classList.add('adm-sec'); sec.dataset.grp = admGroupOf(sec); aw.appendChild(sec);
         const fk = ['seed-body', 'admin-body', 'named-body', 'games-admin'].find(id => sec.querySelector('#' + id));
         if (fk) { sec.classList.add('adm-fold'); if (!ADM_UNFOLD.has(fk)) sec.classList.add('folded'); const h = sec.querySelector('.sh'); h.insertAdjacentHTML('beforeend', '<i class="fx-chev"></i>'); h.onclick = () => { sec.classList.toggle('folded'); ADM_UNFOLD[sec.classList.contains('folded') ? 'delete' : 'add'](fk); }; } }); admShow(ADM_GRP); try { renderGamesAdmin(); } catch (_) {} } }
@@ -3779,6 +3780,7 @@ function openWrapped(as) {
   if (!slides.length) return;
   if (WR) clearTimeout(WR.timer);
   WR = { slides, share: mine.share, i: 0, t0: 0, left: WR_SLIDE_MS, paused: false, timer: null };
+  WR.track = !!(name && VOTER && VOTER.ok && name === VOTER.name && wrLive() && mine.slides.length); WR.max = 0; WR.sent = -1; if (WR.track) wrTrack(1);
   let ov = document.getElementById('wr-ov');
   if (!ov) { ov = document.createElement('div'); ov.id = 'wr-ov'; ov.className = 'overlay'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', '2026 Wrapped'); document.body.appendChild(ov);
     ov.innerHTML = `<div class="wr-fit"><div class="wr-stage" id="wr-stage"></div></div><button class="wr-x" onclick="closeWrapped()" aria-label="Close">✕</button>`;
@@ -3795,12 +3797,22 @@ function openWrapped(as) {
   if (location.hash !== '#wrapped') history.replaceState(null, '', '#wrapped');
   wrFit(); wrGo(0);
 }
-function closeWrapped() { const ov = document.getElementById('wr-ov'); if (ov) ov.classList.remove('open'); document.body.style.overflow = ''; if (WR) clearTimeout(WR.timer); WR = null; if (location.hash === '#wrapped') history.replaceState(null, '', '#home'); }
-function wrFit() { const st = document.getElementById('wr-stage'); if (!st) return; const k = Math.min(innerWidth / 400, innerHeight / 711); st.style.transform = `scale(${k})`; st.parentElement.style.width = 400 * k + 'px'; st.parentElement.style.height = 711 * k + 'px'; }
+/* Admin "Wrapped views": how far you got (sent when it opens, at the last slide, and when you leave) */
+function wrTrack(open) {
+  if (!WR || !WR.track || !TOKEN || (!open && WR.sent >= WR.max)) return; WR.sent = WR.max;
+  const body = JSON.stringify({ action: 'wrView', t: TOKEN, s: WR.max, n: WR.slides.length, done: WR.max >= WR.slides.length - 1 ? 1 : 0, open: open ? 1 : 0 });
+  try { if (!(navigator.sendBeacon && navigator.sendBeacon(VOTE_API, new Blob([body], { type: 'text/plain;charset=utf-8' })))) fetch(VOTE_API, { method: 'POST', body, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, keepalive: true }).catch(() => {}); } catch (_) {}
+}
+addEventListener('pagehide', () => wrTrack()); document.addEventListener('visibilitychange', () => { if (document.hidden) wrTrack(); });
+function closeWrapped() { wrTrack(); const ov = document.getElementById('wr-ov'); if (ov) ov.classList.remove('open'); document.body.style.overflow = ''; if (WR) clearTimeout(WR.timer); WR = null; if (location.hash === '#wrapped') history.replaceState(null, '', '#home'); }
+function wrFit() { const st = document.getElementById('wr-stage'); if (!st) return; const W = innerWidth, H = innerHeight, phone = W < 560;
+  // phones: fill the whole screen (design width 400, height stretches; never squeezed below 700); bigger screens: the 400×711 card
+  const k = phone ? Math.min(W / 400, H / 700) : Math.min(W / 400, H / 711), sw = phone ? W / k : 400, sh = phone ? H / k : 711;
+  st.style.width = sw + 'px'; st.style.height = sh + 'px'; st.style.transform = `scale(${k})`; st.parentElement.style.width = sw * k + 'px'; st.parentElement.style.height = sh * k + 'px'; }
 function wrGo(i) {
   if (!WR) return; clearTimeout(WR.timer);
   if (i >= WR.slides.length) return closeWrapped(); i = Math.max(0, i);
-  WR.i = i; const sl = WR.slides[i], story = WR.slides.filter(x => x.story === sl.story), k = story.indexOf(sl);
+  WR.i = i; if (i > WR.max) { WR.max = i; if (i === WR.slides.length - 1) wrTrack(); } const sl = WR.slides[i], story = WR.slides.filter(x => x.story === sl.story), k = story.indexOf(sl);
   const st = document.getElementById('wr-stage'); st.innerHTML = wrSlideHtml(sl, k, story.length, sl.who);
   const w = st.firstElementChild; requestAnimationFrame(() => w.classList.add('in')); wrCount(w);
   WR.left = i === WR.slides.length - 1 ? 0 : WR_SLIDE_MS; WR.paused = false; wrRun();
@@ -5050,6 +5062,19 @@ function renderAwardVotedAdmin() {
     <div class="awv-col"><span class="label">Not ticked yet · ${notYet.length}</span><div class="awv-names">${notYet.map(n => `<i>${esc(n)}</i>`).join('') || '<span class="muted">Everyone who has signed in</span>'}</div>${untick ? `<small class="muted">Includes the ${untick} not ticked yet. Signed-in members only.</small>` : '<small class="muted">Signed-in members only.</small>'}</div>
     <div class="awv-col"><span class="label">Voted · ${done.length}</span><div class="awv-names on">${done.map(n => `<i>${esc(n)}</i>`).join('') || '<span class="muted">No one ticked yet</span>'}</div></div></div>`;
 }
+/* Wrapped: who watched to the end, who stopped part way, who hasn't opened it */
+function renderWrViews() {
+  const el = document.getElementById('wrv-admin'), a = window.__ADMIN; if (!el || !a) return;
+  const v = a.wrapped || [], by = {}; v.forEach(x => by[x.name.toLowerCase()] = x);
+  const claimed = ((RATINGS && RATINGS.claimed) || []).filter((n, i, l) => l.indexOf(n) === i);
+  const done = v.filter(x => x.finished).sort((x, y) => x.name.localeCompare(y.name)), part = v.filter(x => !x.finished).sort((x, y) => y.furthest / y.slides - x.furthest / x.slides);
+  const never = claimed.filter(n => !by[n.toLowerCase()]).sort((x, y) => x.localeCompare(y));
+  const col = (l, items, on) => `<div class="awv-col"><span class="label">${l} · ${items.length}</span><div class="awv-names${on ? ' on' : ''}">${items.join('') || '<span class="muted">No one yet</span>'}</div></div>`;
+  el.innerHTML = `<div class="awv"><p class="muted">Only people watching their own Wrapped count. Your previews as someone else don't.</p>
+    ${col('Watched it all', done.map(x => `<i>${esc(x.name)}${x.opens > 1 ? ` ×${x.opens}` : ''}</i>`), 1)}
+    ${col('Stopped part way', part.map(x => `<i>${esc(x.name)} · ${x.furthest}/${x.slides}</i>`))}
+    ${col("Haven't opened it", never.map(n => `<i>${esc(n)}</i>`))}</div>`;
+}
 function renderStrikesAdmin() {
   const el = document.getElementById('strikes-admin'); if (!el) return;
   const ae = document.activeElement; if (ae && el.contains(ae) && /^(INPUT|SELECT)$/.test(ae.tagName)) return;   // don't wipe a name being typed
@@ -5194,7 +5219,7 @@ async function renderAdmin(me) {
     return;
   }
   window.__ADMIN = a;
-  [() => renderSeedEditor(a), renderNamed, renderMotmAdmin, renderGamesAdmin, renderTopupsAdmin, renderBalAdmin, renderAdminTodo, renderSeen, renderBroadcast, renderPlx, renderLift].forEach(f => { try { f(); } catch (e) { console.error(e); } });   // one panel failing must not blank the others
+  [() => renderSeedEditor(a), renderNamed, renderMotmAdmin, renderGamesAdmin, renderTopupsAdmin, renderBalAdmin, renderAdminTodo, renderSeen, renderBroadcast, renderPlx, renderLift, renderWrViews].forEach(f => { try { f(); } catch (e) { console.error(e); } });   // one panel failing must not blank the others
   const ab = document.getElementById('activity-body');
   if (ab) { const x = a.activity; if (!x) ab.innerHTML = `<div class="empty">No visits recorded yet.</div>`; else {
     const seenNames = new Set(x.names.map(n => n.name.toLowerCase()));
