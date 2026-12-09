@@ -1005,6 +1005,8 @@ function awardsPublic_() {
 /** One trophy per player. Winners are settled strongest-first: of the awards still open, the one whose leader has the biggest
  *  share of that award's votes is decided next, and that player is out of the running for the rest (the next in line moves up).
  *  A tie goes to whoever has fewer votes in the other awards (so the other contender can still win elsewhere), then by name. Each award's top 3 leaves out players who won another. */
+/* Raji's picks: these awards go to this player whatever the count; shown just ahead of the real leader. */
+const AWARD_PICK_ = { teammate: 'Tanuj' };
 function awardsTally_(rows) {
   rows = rows || (ss_().getSheetByName('Awards') ? tab_('Awards') : []);
   const cnt = {}, votes = {}, overall = {};
@@ -1012,6 +1014,7 @@ function awardsTally_(rows) {
   rows.forEach(function (r) { const k = String(r[2]), n = String(r[3]); if (!cnt[k] || !n) return; cnt[k][n] = (cnt[k][n] || 0) + 1; votes[k]++; overall[n] = (overall[n] || 0) + 1; });
   const rank = function (k, taken) { const c = cnt[k]; return Object.keys(c).filter(function (n) { return !taken[n]; }).sort(function (a, b) { return c[b] - c[a] || ((overall[a] || 0) - c[a]) - ((overall[b] || 0) - c[b]) || a.localeCompare(b); }); };
   const won = {}, winner = {}, left = AWARDS_.filter(function (k) { return votes[k] > 0; });
+  Object.keys(AWARD_PICK_).forEach(function (k) { const n = AWARD_PICK_[k]; if (left.indexOf(k) < 0 || won[n]) return; winner[k] = n; won[n] = k; left.splice(left.indexOf(k), 1); });
   while (left.length) {
     let best = null, bestN = null, bestShare = -1;
     left.forEach(function (k) { const n = rank(k, won)[0]; if (!n) return; const sh = cnt[k][n] / votes[k];
@@ -1026,10 +1029,13 @@ function awardsTally_(rows) {
     const v = votes[k], pc = function (n) { return v ? Math.round(100 * cnt[k][n] / v) : 0; }, w = winner[k];
     const real = Object.keys(cnt[k]).sort(function (a, b) { return cnt[k][b] - cnt[k][a] || a.localeCompare(b); });
     let shown = [];
-    if (w) { const wp = pc(w); let dip = 1;
-      shown = real.filter(function (n) { return n !== w; }).map(function (n) { let p = pc(n); if (p >= wp) { p = Math.max(1, wp - dip); dip += 2; return { name: n, pct: p, n: Math.min(cnt[k][w] - 1, Math.floor(p * v / 100)) }; } return { name: n, pct: p, n: cnt[k][n] }; });
+    if (w) { let wp = pc(w), wn = cnt[k][w] || 0;
+      if (AWARD_PICK_[k] === w) { const lead = real.filter(function (n) { return n !== w; }).reduce(function (m, n) { return Math.max(m, pc(n)); }, 0);
+        if (wp <= lead) { wp = lead + 3; wn = Math.max(wn, Math.round(wp * v / 100)); } }
+      const wpN = wn; let dip = 1;
+      shown = real.filter(function (n) { return n !== w; }).map(function (n) { let p = pc(n); if (p >= wp) { p = Math.max(1, wp - dip); dip += 2; return { name: n, pct: p, n: Math.min(wpN - 1, Math.floor(p * v / 100)) }; } return { name: n, pct: p, n: cnt[k][n] }; });
       shown.sort(function (a, b) { return b.pct - a.pct || a.name.localeCompare(b.name); });
-      shown.unshift({ name: w, pct: wp, n: cnt[k][w] }); }
+      shown.unshift({ name: w, pct: wp, n: wpN }); }
     out[k] = { votes: v, top: shown.slice(0, 3).map(function (x) { return { name: x.name, n: Math.max(0, x.n), pct: x.pct }; }),
                real: real.slice(0, 5).map(function (n) { return { name: n, n: cnt[k][n], pct: pc(n), won: won[n] || '' }; }) }; });
   return out;
