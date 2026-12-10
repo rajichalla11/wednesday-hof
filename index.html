@@ -1695,8 +1695,11 @@
   .fut-gp { display: flex; flex-direction: column; align-items: center; line-height: 1; } .fut-gp b { font-size: 16px; font-weight: 800; } .fut-gp span { font-size: 8.5px; font-weight: 800; letter-spacing: .14em; color: var(--ink2); margin-top: 2px; }
   .fut-tier { margin-top: 7px; font-size: 7.5px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: var(--ink2); }
   .fut-ph-wrap { position: relative; margin-right: -2px; }
-  .card.awc-card { display: flex; align-items: center; padding: 0; border: 0 !important; background: none !important; box-shadow: none !important; }
-  .card.awc-card img { display: block; width: 100%; height: auto; aspect-ratio: 480 / 681; border-radius: 8px; box-shadow: 0 14px 30px -14px var(--a), 0 0 0 1px rgba(255,255,255,.08); }
+  .card.awc-card { align-self: stretch; display: flex; flex-direction: column; gap: 0; padding: 6px !important; border: 1px solid color-mix(in srgb, var(--a) 55%, transparent) !important; border-radius: 12px !important;
+    background: radial-gradient(120% 70% at 50% 100%, color-mix(in srgb, var(--a) 30%, transparent), transparent 70%), linear-gradient(180deg, #121016, #0a090c) !important; box-shadow: 0 16px 34px -18px var(--a) !important; }
+  .card.awc-card img { display: block; width: 100%; height: auto; aspect-ratio: 480 / 681; border-radius: 7px; }
+  .awc-lab { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 6px 2px 2px; text-align: center; }
+  .awc-lab small { font-size: 9px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--a); } .awc-lab b { font-size: 13px; font-weight: 800; color: #fff; letter-spacing: .02em; }
   .card.fut .fut-ph { width: 100%; aspect-ratio: 1 / 1.05; border-radius: 6px; background: rgba(0,0,0,.18); -webkit-mask-image: linear-gradient(#000 72%, transparent); mask-image: linear-gradient(#000 72%, transparent); }
   .card.fut .fut-ph img { width: 100%; height: 100%; object-fit: cover; }
   .card.fut .fut-ph .fb { color: var(--ink2); font-weight: 800; font-size: 34px; background: transparent; }
@@ -2759,7 +2762,7 @@ function paintGate() {
 function cardHtml(p, stats, opts = {}) {
   const awk = !opts.meta && !opts.traits && aw26Card(p);
   if (awk) { const a = AWARDS.find(x => x.k === awk);
-    return `<div class="card awc-card" data-pi="${ALL_PLAYERS.indexOf(p)}" style="--a:${a ? a.c : '#f5c451'}"><img src="awards/2026/${awk}-s.jpg" alt="${esc(p.name)}: ${esc(a ? a.t : 'Award')} 2026" loading="lazy" decoding="async"></div>`; }
+    return `<div class="card awc-card" data-pi="${ALL_PLAYERS.indexOf(p)}" style="--a:${a ? a.c : '#f5c451'}"><img src="awards/2026/${awk}-s.jpg" alt="${esc(p.name)}: ${esc(a ? a.t : 'Award')} 2026" loading="lazy" decoding="async"><span class="awc-lab"><small>${esc(a ? a.t : 'Award')} 2026</small><b>${esc(p.name)}</b></span></div>`; }
   const rated = !!stats, tier = tierOf(p), foil = isRecordHolder(p);
   const locked = !opts.meta && gateLocked(), hidden = locked || (!rated && !!(RATINGS && RATINGS.ok && RATINGS.players[p.name] && RATINGS.players[p.name].hidden));
   const badges = badgesFor(p).sort((a,b)=>(b.rare?1:0)-(a.rare?1:0)).filter(b => !/^Century member$|^Double century$/.test(b.t)).slice(0,3);
