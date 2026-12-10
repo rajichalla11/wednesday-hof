@@ -1022,7 +1022,26 @@
   .gate-bar .btn { flex: none; padding: 8px 14px; font-size: 13px; }
   .hsec.gated > :not(.sh):not(.gate-screen) { display: none !important; } .hsec:not(.gated) > .gate-screen { display: none; }
   .hsec { display: none; } .hsec.on { display: block; animation: panelIn .3s var(--ease); }
+  .awc-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px 12px; margin-top: 14px; }
+  @media (min-width: 721px) { .awc-grid { grid-template-columns: repeat(4, 1fr); gap: 22px 16px; } }
+  .awc { display: grid; gap: 8px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; animation: panelIn .4s var(--ease) both; animation-delay: calc(var(--d) * 45ms); }
+  .awc img { display: block; width: 100%; height: auto; aspect-ratio: 480 / 681; border-radius: 10px; background: #0d0c10; box-shadow: 0 14px 30px -16px var(--a), 0 0 0 1px rgba(255,255,255,.08); transition: transform .2s var(--ease), box-shadow .2s; }
+  .awc:hover img, .awc:focus-visible img { transform: translateY(-3px); box-shadow: 0 20px 40px -16px var(--a), 0 0 0 1px var(--a); }
+  .awc small { display: block; font-size: 10.5px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--a); } .awc b { font-size: 15px; font-weight: 800; }
+  .awc-home { grid-template-columns: 1fr auto; } .awc-fan { grid-column: 1 / -1; display: flex; justify-content: center; height: 92px; margin: 2px 0 4px; }
+  .awc-fan img { width: 58px; height: 82px; margin: 0 -9px; border-radius: 5px; object-fit: cover; box-shadow: 0 6px 14px rgba(0,0,0,.55); transform: rotate(calc(var(--i) * 6deg)) translateY(calc(var(--i) * var(--i) * 1.6px)); }
+  .awlb { position: fixed; inset: 0; z-index: 9000; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 56px 16px 20px; background: #070709; }
+  .awlb.open { display: flex; } .awlb.open img { animation: panelIn .25s var(--ease); }
+  .awlb img { max-width: min(100%, 560px); max-height: calc(100dvh - 150px); width: auto; height: auto; border-radius: 12px; box-shadow: 0 24px 70px -24px var(--a), 0 0 0 1px rgba(255,255,255,.1); }
+  .awlb-x { position: absolute; top: 12px; right: 12px; width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgba(255,255,255,.1); color: #fff; font-size: 16px; cursor: pointer; }
+  .awlb-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 64px; border: 0; border-radius: 12px; background: rgba(255,255,255,.08); color: #fff; font-size: 30px; line-height: 1; cursor: pointer; }
+  .awlb-nav.l { left: 10px; } .awlb-nav.r { right: 10px; }
+  @media (max-width: 720px) { .awlb-nav { display: none; } }
+  .awlb-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: min(100%, 560px); color: #fff; }
+  .awlb-bar small { display: block; font-size: 10.5px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--a); } .awlb-bar b { font-size: 18px; font-weight: 800; }
+  .awlb-save { padding: 10px 18px; border-radius: 999px; background: var(--a); color: #111; font-weight: 800; font-size: 14px; text-decoration: none; white-space: nowrap; }
   .hist-seg { display: flex; width: 100%; margin: 22px 0 0; } .hist-seg button { flex: 1; white-space: nowrap; justify-content: center; }
+  @media (max-width: 720px) { #hist-seg { overflow-x: auto; scrollbar-width: none; } #hist-seg::-webkit-scrollbar { display: none; } #hist-seg button { flex: 1 0 auto; padding: 7px 4px; font-size: 11.5px; } #hist-seg .new-dot { margin-left: 3px; } }
   .hsec { margin-top: 0 !important; padding-top: 0 !important; } .hsec > .sh { margin-top: 18px !important; padding-top: 0 !important; }
   .gate-screen { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 36px 20px; text-align: center; }
   .gate-screen .gs-n { font-size: 40px; font-weight: 700; font-stretch: 75%; line-height: 1; } .gate-screen .gs-n small { font-size: 18px; color: var(--fg-3); font-weight: 500; }
@@ -1872,7 +1891,11 @@
     <div class="stat"><b class="num" id="s-players">—</b><div class="label">Players</div></div>
   </div>
 
-  <div class="seg hist-seg" id="hist-seg"><button data-sub="wall" class="on"><span class="long">Century Wall</span><span class="short">Wall</span></button><button data-sub="week">In form</button><button data-sub="stats">Stats<i class="new-dot"></i></button><button data-sub="records">Records</button><button data-sub="timeline">Season</button></div>
+  <div class="seg hist-seg" id="hist-seg"><button data-sub="awards">Awards<i class="new-dot"></i></button><button data-sub="wall" class="on"><span class="long">Century Wall</span><span class="short">Wall</span></button><button data-sub="week">In form</button><button data-sub="stats">Stats<i class="new-dot"></i></button><button data-sub="records">Records</button><button data-sub="timeline">Season</button></div>
+  <section class="hsec" id="panel-awards">
+    <div class="sh"><h2>2026 Awards</h2><span>Voted by the lads, handed out at Kraftory on Wed 9 Dec · tap a card</span></div>
+    <div class="awc-grid" id="awc-grid"></div>
+  </section>
   <section class="hsec" id="panel-week">
     <div class="sh"><h2>In-form team</h2><span id="totw-sub">Best average match rating over the last 4 games</span></div>
     <div id="totw"></div>
@@ -3560,7 +3583,41 @@ function awardsCardHtml() {
     <span class="aw-card-t"><span class="aw-card-k">${AWARDS_LIVE ? `The 2026 Awards · ${days} day${days === 1 ? '' : 's'} left` : 'Preview · only you can see this'}</span><b>${fresh3 ? 'New awards to vote on' : 'Pick this year’s winners'}</b><small>${AWARDS.length} trophies · 1 minute · anonymous${voters ? ` · ${voters} voted` : ''}</small></span>
     <span class="aw-card-go">Vote</span></button>`;
 }
-function renderAwardsCard() { const el = document.getElementById('aw-home'); if (el) el.innerHTML = wrappedCardHtml() + awardsCardHtml() + drinksCardHtml(); }
+/* ── The 2026 award cards: the printed trophy cards for the seven winners, in History › Awards and on Home ── */
+const AW26 = [['poty', 'Kunaal'], ['boot', 'Uday'], ['wall', 'Vish'], ['magic', 'Vali'], ['teammate', 'Tanuj'], ['improved', 'Suraj'], ['signing', 'Mihir N']]
+  .map(([k, n]) => ({ k, n, a: AWARDS.find(a => a.k === k) }));
+const AW26_SHOW = new Date('2026-12-09T22:00:00+03:00').getTime(), aw26See = () => Date.now() >= AW26_SHOW || !!(VOTER && VOTER.isAdmin);
+const aw26Img = (k, small) => `awards/2026/${k}${small ? '-s' : ''}.jpg`;
+function renderAwCards() {
+  const g = document.getElementById('awc-grid'); if (!g) return;
+  if (!aw26See()) { g.innerHTML = '<div class="empty">The winners’ cards show up here after the drinks on Wed 9 Dec.</div>'; return; }
+  g.innerHTML = AW26.map((x, i) => `<button class="awc" style="--a:${x.a.c};--d:${i}" onclick="openAwCard(${i})"><img src="${aw26Img(x.k, 1)}" alt="${esc(x.a.t)} 2026: ${esc(x.n)}" width="480" height="681" loading="lazy" decoding="async"><span><small>${esc(x.a.t)}</small><b>${esc(x.n)}</b></span></button>`).join('');
+}
+function awCardsHomeHtml() {
+  if (!aw26See()) return '';
+  return `<button class="aw-card awc-home" onclick="showTab('awards')"><span class="awc-fan">${AW26.map((x, i) => `<img src="${aw26Img(x.k, 1)}" alt="" style="--i:${i - 3}" loading="lazy" decoding="async">`).join('')}</span>
+    <span class="aw-card-t"><span class="aw-card-k">The 2026 Awards</span><b>The winners’ cards</b><small>${AW26.length} trophies, ${AW26.length} cards · tap to see them all</small></span>
+    <span class="aw-card-go">See</span></button>`;
+}
+let AWLB = -1;
+function openAwCard(i) {
+  AWLB = (i + AW26.length) % AW26.length; const x = AW26[AWLB];
+  let el = document.getElementById('awlb');
+  if (!el) { el = document.createElement('div'); el.id = 'awlb'; el.className = 'awlb'; el.onclick = e => { if (e.target === el) closeAwCard(); }; document.body.appendChild(el);
+    let sx = null; el.addEventListener('touchstart', e => { sx = e.touches[0].clientX; }, { passive: true });
+    el.addEventListener('touchend', e => { if (sx === null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 50) openAwCard(AWLB + (dx < 0 ? 1 : -1)); }); }
+  el.style.setProperty('--a', x.a.c);
+  el.innerHTML = `<button class="awlb-x" onclick="closeAwCard()" aria-label="Close">✕</button>
+    <button class="awlb-nav l" onclick="openAwCard(AWLB - 1)" aria-label="Previous card">‹</button>
+    <img src="${aw26Img(x.k)}" alt="${esc(x.a.t)} 2026: ${esc(x.n)}">
+    <button class="awlb-nav r" onclick="openAwCard(AWLB + 1)" aria-label="Next card">›</button>
+    <div class="awlb-bar"><span><small>${esc(x.a.t)} 2026</small><b>${esc(x.n)}</b></span><a class="awlb-save" href="${aw26Img(x.k)}" download="${esc(x.n)} - ${esc(x.a.t)} 2026.jpg">Save card</a></div>`;
+  el.classList.add('open'); document.body.style.overflow = 'hidden';
+  const nx = new Image(); nx.src = aw26Img(AW26[(AWLB + 1) % AW26.length].k);
+}
+function closeAwCard() { const el = document.getElementById('awlb'); if (el) el.classList.remove('open'); document.body.style.overflow = ''; AWLB = -1; }
+document.addEventListener('keydown', e => { if (AWLB < 0) return; if (e.key === 'Escape') closeAwCard(); else if (e.key === 'ArrowRight') openAwCard(AWLB + 1); else if (e.key === 'ArrowLeft') openAwCard(AWLB - 1); });
+function renderAwardsCard() { const el = document.getElementById('aw-home'); if (el) el.innerHTML = awCardsHomeHtml() + wrappedCardHtml() + awardsCardHtml() + drinksCardHtml(); }
 /* ───────── 2026 Wrapped ─────────
    A full-screen tap-through story: the group's year (everyone), then your year (claimed players who played in 2026).
    Opens from the Home card, #wrapped, or once by itself on the first visit after it drops (AW_WRAPPED). Admin can open it
@@ -6245,14 +6302,16 @@ document.addEventListener('keydown', e => {
 const TABS = ['home','hall','matches','history','me','admin'];
 /* Four tabs (plus Admin for the admin). Old links still work: #you and #balances open Home; #records, #wall and #timeline
    open History on that section. Every tab starts at the top: the game strip lives on Home, the Hall header on History. */
-const TAB_ALIAS = { stats: 'history', in: 'home', signup: 'home', you: 'me', profile: 'me', balances: 'home', cards: 'hall', records: 'history', wall: 'history', timeline: 'history', week: 'history' };
+const TAB_ALIAS = { stats: 'history', in: 'home', signup: 'home', you: 'me', profile: 'me', balances: 'home', cards: 'hall', records: 'history', wall: 'history', timeline: 'history', week: 'history', awards: 'history' };
 let HIST_SUB = 'wall';
-const HIST_SUBS = ['wall', 'week', 'stats', 'records', 'timeline'];
-try { if (localStorage.getItem('w910_seen_stats')) document.querySelector('#hist-seg .new-dot')?.remove(); } catch (_) {}
+const HIST_SUBS = ['awards', 'wall', 'week', 'stats', 'records', 'timeline'];
+try { ['stats', 'awards'].forEach(k => { if (localStorage.getItem('w910_seen_' + k)) document.querySelector(`#hist-seg [data-sub="${k}"] .new-dot`)?.remove(); }); } catch (_) {}
 function showHistory(sub) {
   HIST_SUB = HIST_SUBS.includes(sub) ? sub : 'wall';
   if (HIST_SUB === 'week') renderWeek();
-  if (HIST_SUB === 'stats') { try { localStorage.setItem('w910_seen_stats', '1'); } catch (_) {} document.querySelector('#hist-seg .new-dot')?.remove(); renderStats(); }
+  if (HIST_SUB === 'stats' || HIST_SUB === 'awards') { try { localStorage.setItem('w910_seen_' + HIST_SUB, '1'); } catch (_) {} document.querySelector(`#hist-seg [data-sub="${HIST_SUB}"] .new-dot`)?.remove(); }
+  if (HIST_SUB === 'stats') renderStats();
+  if (HIST_SUB === 'awards') renderAwCards();
   document.querySelectorAll('#hist-seg button').forEach(b => b.classList.toggle('on', b.dataset.sub === HIST_SUB));
   document.querySelectorAll('.hsec').forEach(h => h.classList.toggle('on', h.id === 'panel-' + HIST_SUB));
   if (HIST_SUB === 'timeline') { const w = document.getElementById('tl-wrap'); if (w) w.scrollLeft = w.scrollWidth; }
