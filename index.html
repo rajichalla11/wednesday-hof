@@ -2084,10 +2084,28 @@ function photoSrc(p) {
   return driveToImg(p.photo);
 }
 /* Google serves the full upload unless asked for a size: ask for what each spot needs (avatars are tiny, cards medium). */
-const PHOTO_W = { avatar: 120, 'pick-ph': 240, 'fut-ph': 480, 'd-photo': 800 };
+const PHOTO_W = { avatar: 240, 'pick-ph': 360, 'fut-ph': 720, 'd-photo': 800 };
 function sizedSrc(src, cls) {
   if (!/^https:\/\/lh3\.googleusercontent\.com\/d\/[\w-]+$/.test(src)) return src;
   const k = Object.keys(PHOTO_W).find(c => (' ' + cls + ' ').includes(' ' + c + ' ')); return src + '=w' + (k ? PHOTO_W[k] : 480);
+}
+const FOCUS = {'1PcyPI_-6louufItFj1Nk13TogRlVcdis': [0.602, 0.3, 0.095], '16hhcJL6FolXkEAa6mCWHHR965DNuwtDZ': [0.437, 0.239, 0.178], '1Ba8wGhZgtsFhNPXlZYtglA_PwHmrd5ZG': [0.584, 0.355, 0.087], '16y8MoK2pt-2R8Qt1QLn_fCuAi1cXSigE': [0.592, 0.22, 0.196], '1DIBWz9vS_JbxvJePlefqg2v5waK-U0gb': [0.455, 0.314, 0.105], '1QXSJcbEDNC8BdE2fgbZPcUc5_BNKODwy': [0.511, 0.353, 0.057], '1PRD5ZnTNPSNh5DaYQ2w8aqidNZUkrqUu': [0.452, 0.324, 0.042], '1DAUc7XTy0Z6U4ziSG5YWxwm6xMXpi0pV': [0.525, 0.531, 0.228], '1c3VHPWj4rlRvtlcE31INJpjp16d_B3Mo': [0.529, 0.338, 0.158], '1-wRo4gyA7CCsaNUlhSYW6fLH4siQs9Fj': [0.315, 0.524, 0.067], '1m4ctNduGO8IZQsoRVYQ31Ha77zcoL56h': [0.498, 0.367, 0.122], '1bLpnivjwz0KXBpzThhPQkx3oBN-8pZOu': [0.496, 0.191, 0.081], '1kbdw9ms3sw9bQxU3VhYJ4ohxSSqzNX5S': [0.487, 0.548, 0.072], '17Et95xB5VEThCB_tN8oIbOPdhRPvZJ_o': [0.776, 0.45, 0.268], '1syAWbOW_gMtkXrwbikqpYukMvFR-OWqS': [0.527, 0.485, 0.103], '1aLgT3VEclQRx8JQjWR2tOK5WvYPjo0K2': [0.48, 0.16, 0.22], '1Y7mMuNUoSJqIsVH3qzVcFaYlSdQxXHUM': [0.512, 0.152, 0.143], '1i9Dux92P-Bdoy51oshUHqk_vt8u28X3Z': [0.444, 0.284, 0.066], 'sagar-dave.jpg': [0.496, 0.381, 0.333], 'boot-ph': [0.457, 0.314, 0.246], 'improved-ph': [0.526, 0.179, 0.148], 'magic-ph': [0.643, 0.363, 0.307], 'poty-ph': [0.56, 0.22, 0.17], 'signing-ph': [0.526, 0.336, 0.206], 'teammate-ph': [0.597, 0.333, 0.326], 'wall-ph': [0.517, 0.664, 0.568]};
+/* Where the face is in each photo (centre x, centre y, face height, all as a share of the photo), found with face detection.
+   fitFace places the photo in its frame around that face: zoomed so the face is a set share of the frame's height and sat a
+   little above the middle, never leaving an empty edge. Photos not in the list (new uploads) keep the top-centre crop. */
+const focusOf = src => { const m = String(src || '').match(/\/d\/([\w-]+)|([\w-]+-ph)\.webp|([\w-]+\.jpg)$/); return m && FOCUS[m[1] || m[2] || m[3]]; };
+const FIT_AIM = { avatar: [.5, .46], av: [.5, .46], 'pick-ph': [.42, .42], 'fut-ph': [.32, .38], 'd-photo': [.34, .4], 'mgr-ph': [.4, .4] };
+var FIT_RO = typeof ResizeObserver === 'function' ? new ResizeObserver(es => es.forEach(e => { const i = e.target.querySelector(':scope > img'); if (i && i.complete) fitFace(i); })) : null;
+function fitFace(img) {
+  const f = focusOf(img.getAttribute('src')), box = img.parentElement; if (!f || !box || !img.naturalWidth) return;
+  const cw = box.clientWidth, ch = box.clientHeight; if (!cw || !ch) { FIT_RO && FIT_RO.observe(box); return; }
+  const k = Object.keys(FIT_AIM).find(c => box.classList.contains(c)), [T, Y] = FIT_AIM[k] || [.36, .4];
+  const w = img.naturalWidth, h = img.naturalHeight, s0 = Math.max(cw / w, ch / h), cut = /-ph\.webp/.test(img.src);   // cut-outs have a see-through background, so they can sit anywhere
+  const s = Math.min(Math.max(s0, T * ch / (f[2] * h)), Math.max(s0 * 1.6, Math.min(s0 * 3.5, 1.25)));   // zoom only as far as the photo has the detail for
+  const dw = w * s, dh = h * s, x0 = cw / 2 - f[0] * dw, y0 = ch * Y - f[1] * dh;
+  const x = cut ? Math.min(cw * .1, Math.max(cw * .9 - dw, x0)) : Math.min(0, Math.max(cw - dw, x0)), y = cut ? Math.max(ch - dh, y0) : Math.min(0, Math.max(ch - dh, y0));
+  Object.assign(img.style, { position: 'absolute', left: x + 'px', top: y + 'px', width: dw + 'px', height: dh + 'px', maxWidth: 'none', objectFit: 'fill' });
+  FIT_RO && FIT_RO.observe(box);
 }
 /* The seven 2026 award winners: their award card stands in for their player card until mid-January, and the cut-out from it
    is the photo on their normal card from then on. */
@@ -2096,7 +2114,7 @@ const AW26_UNTIL = new Date('2027-01-16T00:00:00+03:00').getTime();
 const aw26Card = p => Date.now() < AW26_UNTIL && AW26_WIN[p.name];
 function photo(p, cls) {
   const src = AW26_WIN[p.name] && /\bfut-ph\b/.test(cls) ? `awards/2026/${AW26_WIN[p.name]}-ph.webp` : photoSrc(p);
-  return `<div class="ph ${cls}">${src ? `<img src="${esc(sizedSrc(src, cls))}" alt="" loading="lazy" decoding="async" onerror="if (!this.dataset.full && this.src.includes('=w')) { this.dataset.full = 1; this.src = this.src.replace(/=w\\d+$/, ''); } else this.remove()">` : ''}<div class="fb">${esc(initials(p.name))}</div></div>`;
+  return `<div class="ph ${cls}">${src ? `<img src="${esc(sizedSrc(src, cls))}" alt="" loading="lazy" decoding="async" onload="fitFace(this)" onerror="if (!this.dataset.full && this.src.includes('=w')) { this.dataset.full = 1; this.src = this.src.replace(/=w\\d+$/, ''); } else this.remove()">` : ''}<div class="fb">${esc(initials(p.name))}</div></div>`;
 }
 function parseCSV(text) {
   const rows = [];
@@ -3702,7 +3720,7 @@ const wrFd = d => new Date(d + 'T12:00').toLocaleDateString('en-GB', { weekday: 
 const wrFds = d => new Date(d + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 const wrHue = n => { let h = 0; for (const c of n) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
 function wrAv(n, extra = '') { const p = ALL_PLAYERS.find(x => x.name === n) || { name: n }, src = photoSrc(p);
-  return `<div class="av" style="--mono:hsl(${wrHue(n)} 55% 32%);${extra}">${esc(initials(n))}${src ? `<img src="${esc(sizedSrc(src, 'pick-ph'))}" alt="" onerror="this.remove()">` : ''}</div>`; }
+  return `<div class="av" style="--mono:hsl(${wrHue(n)} 55% 32%);${extra}">${esc(initials(n))}${src ? `<img src="${esc(sizedSrc(src, 'pick-ph'))}" alt="" onload="fitFace(this)" onerror="this.remove()">` : ''}</div>`; }
 const wrChips = a => `<div class="chips">${a.map(([b, s, x]) => `<div class="wchip" ${x ? `style="${x}"` : ''}><b class="cu">${b}</b><span>${s}</span></div>`).join('')}</div>`;
 const wrLb = (rows, max, fmt, tall) => `<div class="lb ${tall ? 'tall' : ''}">${rows.map((r, i) => `<div class="r" style="--i:${i}"><span class="n">${i + 1}</span>${wrAv(r.n)}<div class="bar"><i style="--w:${Math.max(8, 100 * r.v / max)}%"></i><span>${esc(r.n)}</span></div><span class="v">${fmt ? fmt(r) : r.v}</span></div>`).join('')}</div>`;
 const WR_BW = 'linear-gradient(160deg,#f5f5f5 0%,#bdbdbd 49.9%,#121212 50.1%,#000)';
@@ -3920,7 +3938,8 @@ async function wrShare() {
   let drew = false;
   if (src) try { const u = /^https:\/\/lh3\.googleusercontent\.com\/d\/[\w-]+$/.test(src) ? src + '=w720' : src;   // a size nothing else uses, so no cached copy without the CORS header
     const im = await createImageBitmap(await fetch(u, { mode: 'cors' }).then(r => { if (!r.ok) throw 0; return r.blob(); }));
-    x.save(); x.beginPath(); x.arc(cx, cy, R, 0, Math.PI * 2); x.clip(); const s = Math.max(2 * R / im.width, 2 * R / im.height); x.drawImage(im, cx - im.width * s / 2, cy - im.height * s / 2, im.width * s, im.height * s); x.restore(); drew = true; } catch (_) {}
+    x.save(); x.beginPath(); x.arc(cx, cy, R, 0, Math.PI * 2); x.clip(); const f = focusOf(src) || [.5, .35, 0], s0 = Math.max(2 * R / im.width, 2 * R / im.height), s = f[2] ? Math.min(Math.max(s0, .5 * 2 * R / (f[2] * im.height)), s0 * 2.4) : s0, dw = im.width * s, dh = im.height * s;
+    x.drawImage(im, Math.min(cx - R, Math.max(cx + R - dw, cx - f[0] * dw)), Math.min(cy - R, Math.max(cy + R - dh, cy - f[1] * dh)), dw, dh); x.restore(); drew = true; } catch (_) {}
   if (!drew) { x.fillStyle = `hsl(${wrHue(sh.name)} 55% 32%)`; x.beginPath(); x.arc(cx, cy, R, 0, Math.PI * 2); x.fill(); x.fillStyle = '#fff'; x.font = `900 110px ${F}`; x.textBaseline = 'middle'; x.fillText(initials(sh.name), cx, cy + 4); x.textBaseline = 'alphabetic'; }
   x.strokeStyle = '#ffd34d'; x.lineWidth = 10; x.beginPath(); x.arc(cx, cy, R + 5, 0, Math.PI * 2); x.stroke();
   x.fillStyle = '#fff'; x.font = `900 92px ${F}`; x.fillText(sh.name, cx, 830);
@@ -4077,7 +4096,7 @@ function mgrCardHtml() {
   return `<div class="mgr-card">
       <div class="mgr-face"></div>
       <div class="mgr-top"><div class="mgr-l"><b>MGR</b><span>Touchline</span><i></i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v3H9z"/><rect x="5" y="5" width="14" height="17" rx="2"/><path d="M8.5 11h7M8.5 14.5h7M8.5 18h4"/></svg></div>
-        <div class="mgr-ph">${ph ? `<img src="${esc(ph)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<span>SD</span></div></div>
+        <div class="mgr-ph">${ph ? `<img src="${esc(ph)}" alt="" loading="lazy" onload="fitFace(this)" onerror="this.remove()">` : ''}<span>SD</span></div></div>
       <div class="mgr-name">${esc(MANAGER.name)}</div>
       <div class="mgr-stats"><div><b class="num">${since}</b><span>On the touchline since</span></div><div><b class="num">${yrs}</b><span>Seasons watching</span></div></div>
       <div class="mgr-traits">${MANAGER.traits.map(t => `<span>${esc(t)}</span>`).join('')}</div>
